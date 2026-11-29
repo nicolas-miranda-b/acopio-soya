@@ -17,8 +17,10 @@ sirve para comprobar que el método recupera lo que se simuló.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 import numpy as np
+import numpy.typing as npt
 
 from acopio.config import RENDIMIENTO_BASE_T_HA, RENDIMIENTO_MINIMO_T_HA, RUIDO_RELATIVO, Zona
 
@@ -36,6 +38,26 @@ def respuesta(mm: float) -> float:
     if mm > QUIEBRE_HUMEDO_MM:
         return max(0.7, 1 - (mm - QUIEBRE_HUMEDO_MM) / CAIDA_HUMEDA_MM)
     return 1.0
+
+
+@dataclass(frozen=True)
+class ReglaSimulada:
+    """La regla con que se simularon los rendimientos, con la misma interfaz que un ``Modelo``.
+
+    Sin ruido: predice el rendimiento relativo (t/ha con factor 1) a partir de ``x`` en miles de
+    mm. Sirve para comparar lo que dice el modelo estimado con lo que habría dicho la regla.
+    """
+
+    nombre: ClassVar[str] = "regla"
+    titulo: ClassVar[str] = "Regla con que se simuló"
+    n_parametros: ClassVar[int] = 0
+
+    def predecir(self, x: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        mm = np.atleast_1d(np.asarray(x, dtype=np.float64)) * 1000
+        return np.array([RENDIMIENTO_BASE_T_HA * respuesta(float(v)) for v in mm])
+
+    def parametros(self) -> dict[str, float]:
+        return {}
 
 
 @dataclass(frozen=True)

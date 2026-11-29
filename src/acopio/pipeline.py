@@ -3,7 +3,8 @@
 Es determinista: la única fuente de azar es el ruido de los rendimientos simulados, con semilla
 fija. Los programas de la red (``red.py``) se resuelven con HiGHS hasta el óptimo y, cuando hay
 varios óptimos, con un desempate explícito (el que menos grano deja esperando y, si aún empatan,
-el orden de la lista), así que la solución no depende de cuál encuentra primero el solver. Correrlo dos veces da lo mismo.
+el orden de la lista), así que la solución no depende de cuál encuentra primero el solver.
+Correrlo dos veces da lo mismo.
 """
 
 from __future__ import annotations

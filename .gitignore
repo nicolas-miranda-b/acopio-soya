@@ -1,0 +1,15 @@
+# Entorno y cachés
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Descargas a medio escribir del cliente de NASA POWER
+data/nasa_power/*.tmp
+
+# outputs/ y docs/img/ se versionan: son las cifras y figuras que cita el README.

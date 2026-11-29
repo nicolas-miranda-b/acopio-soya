@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pronostico-acopio"
+version = "1.1.0"
+description = "Pronóstico de acopio de soya en Santa Cruz (Bolivia): cuánta soya llega, en qué semanas, si alcanza la planta y qué contratar antes de la cosecha."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Nicolás Miranda Bastos" }]
+keywords = ["soya", "acopio", "pronostico", "nasa-power", "colas", "programacion-lineal", "santa-cruz", "bolivia"]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Natural Language :: Spanish",
+    "Topic :: Scientific/Engineering :: Atmospheric Science",
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy==2.5.5",
+    "matplotlib==3.11.2",
+    "scipy==1.18.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+]
+
+[project.scripts]
+acopio = "acopio.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/nicolas-miranda-b/proyecto-4"
+Repository = "https://github.com/nicolas-miranda-b/proyecto-4"
+"Demo interactiva" = "https://nicolas-miranda-b.github.io/proyectos/acopio/"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "PT", "NPY", "PTH", "RET", "S"]
+ignore = [
+    "RUF001", # el texto en castellano usa − (menos), × y – a propósito
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"] # assert es la forma de probar con pytest
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+mypy_path = "src"
+
+# scipy no trae tipos; solo se usan linprog y las matrices ralas, envueltos en red.py.
+[[tool.mypy.overrides]]
+module = ["scipy", "scipy.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

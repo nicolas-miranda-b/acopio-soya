@@ -1,0 +1,177 @@
+# Reporte: pronóstico de acopio de soya
+
+> Generado por `python -m acopio report` desde `outputs/resumen.json`. La lluvia es real (NASA POWER, PRECTOTCORR). Las superficies, los rendimientos, la participación de la planta y su capacidad son simulados.
+
+## Datos
+
+- Lluvia: NASA POWER (PRECTOTCORR), comunidad AG; la API da mm/día (promedio diario del mes), multiplicado por los días del mes.
+- Campañas 2002 a 2024 (23), 115 filas zona × campaña. Semilla 20261129.
+- Zonas (coordenadas reales; superficie, factor y atraso simulados):
+
+| Zona | Latitud | Longitud | Superficie (ha) | Factor | Atraso (semanas) |
+| :-- | --: | --: | --: | --: | --: |
+| Cuatro Cañadas | −17,27 | −62,38 | 240.000 | 1,00 | 1 |
+| San Julián | −16,91 | −62,62 | 190.000 | 0,97 | 0 |
+| San Pedro | −16,82 | −63,48 | 150.000 | 1,06 | 2 |
+| Mineros | −17,12 | −63,23 | 110.000 | 1,04 | 1 |
+| Charagua | −19,79 | −63,20 | 60.000 | 0,86 | 3 |
+
+![Lluvia de campaña por zona](../docs/img/lluvia_campanas.png)
+
+## Modelos de rendimiento
+
+| Modelo | Parámetros | MAE dentro (t/ha) | R² dentro | MAE fuera (t/ha) | Error estándar | R² fuera |
+| :-- | --: | --: | --: | --: | --: | --: |
+| Lineal | 2 | 0,281 | 0,34 | 0,301 | ± 0,034 | 0,19 |
+| Cuadrático | 3 | 0,140 | 0,85 | 0,149 | ± 0,012 | 0,83 |
+| Por tramos **(elegido)** | 5 | 0,115 | 0,89 | 0,119 | ± 0,010 | 0,88 |
+
+**Elegido: por tramos.** Tiene el menor error fuera de muestra (0,119 t/ha; el lineal 0,301 y el cuadrático 0,149) y ningún modelo más simple queda dentro de un error estándar (0,010 t/ha), así que la complejidad extra se paga. El por tramos se equivoca menos que el cuadrático en 17 de las 23 campañas dejadas fuera.
+
+|  | Con que se simuló | Estimado por tramos |
+| :-- | --: | --: |
+| Quiebre seco (mm) | 650 | 670 |
+| Quiebre húmedo (mm) | 900 | 770 |
+| Meseta (t/ha) | 2,75 | 2,79 |
+| Pendiente bajo el quiebre seco (t/ha cada 100 mm) | 0,53 | 0,49 |
+| Pendiente sobre el quiebre húmedo (t/ha cada 100 mm) | −0,20 | −0,14 |
+
+![Ajuste de los modelos](../docs/img/modelos.png)
+
+## Escenarios (planta de 6.500 t/día, 6 días)
+
+|  | Seco (2016) | Normal (2021) | Lluvioso (2008) |
+| :-- | --: | --: | --: |
+| Lluvia nov-mar (suma de las 5 zonas) | 2.484 mm | 3.282 mm | 5.188 mm |
+| Soya que llega a la planta | 187 mil t | 246 mil t | 213 mil t |
+| Semana pico (desde el lunes) | 21 de abril | 21 de abril | 21 de abril |
+| Llegada en la semana pico | 36.923 t | 48.522 t | 41.629 t |
+| Camiones por día en la semana pico | 220 | 289 | 248 |
+| Semanas sobre la capacidad | 0 | 3 | 1 |
+| Peor cola si todos esperaran | sin cola | 17.641 t (2,7 días) | 2.629 t (0,4 días) |
+| Cola al cierre de la semana 12 | 0 t | 0 t | 0 t |
+| Se va a la competencia (cola de más de 1 día) | 0 t | 11.141 t | 0 t |
+| Costo del plan habitual (flete y penalidad) | Bs 11,48 millones | Bs 17,43 millones | Bs 14,67 millones |
+
+![Llegadas semanales contra la capacidad](../docs/img/llegadas.png)
+
+## Capacidad mínima de recepción (t/día)
+
+| Cola tolerada | Seco (2016) | Normal (2021) | Lluvioso (2008) | Los tres |
+| :-- | --: | --: | --: | --: |
+| Sin cola | 6.154 | 8.087 | 6.939 | 8.087 |
+| Cola de hasta 1 día | 5.390 | 7.087 | 6.095 | 7.087 |
+| Cola de hasta 2 días | 5.120 | 6.733 | 5.783 | 6.733 |
+| Cola de hasta 3 días | 4.877 | 6.412 | 5.508 | 6.412 |
+
+## Sensibilidad
+
+| Escenario | −40 % | −20 % | 0 % | +20 % | +40 % |
+| :-- | --: | --: | --: | --: | --: |
+| Seco (2016) | 93 mil t | 140 mil t | 187 mil t | 233 mil t | 244 mil t |
+| Normal (2021) | 134 mil t | 194 mil t | 246 mil t | 243 mil t | 228 mil t |
+| Lluvioso (2008) | 240 mil t | 236 mil t | 213 mil t | 186 mil t | 160 mil t |
+
+| Días de cola con… | 3.000 t/día | 4.500 t/día | 6.000 t/día | 6.500 t/día | 7.500 t/día | 9.000 t/día | 12.000 t/día |
+| :-- | --: | --: | --: | --: | --: | --: | --: |
+| Seco (2016) | 19,3 | 4,8 | 0,1 | 0,0 | 0,0 | 0,0 | 0,0 |
+| Normal (2021) | 34,9 | 13,3 | 4,4 | 2,7 | 0,5 | 0,0 | 0,0 |
+| Lluvioso (2008) | 25,9 | 7,7 | 1,3 | 0,4 | 0,0 | 0,0 | 0,0 |
+
+![Sensibilidad lluvia × capacidad](../docs/img/sensibilidad.png)
+
+![Acopio según la lluvia](../docs/img/produccion_lluvia.png)
+
+## Red de acopio: qué contratar antes de la cosecha
+
+> Red de acopio simulada: la ubicación de la planta y del acopio de terceros, el flete, las tarifas, el silo bolsa, los turnos y la penalidad son supuestos. Las cosechas salen del pronóstico con lluvia real; el ahorro es de escenario, no medido.
+
+**Antes de la cosecha: reservar 10 turnos extra de recepción en la planta (3 en la semana del 14 de abril, 6 en la del 21 y 1 en la del 28) y no contratar silo bolsa.** Lo que en el pico no entre se manda al acopio de terceros (Pailón), con su cupo de 500 t/día a Bs 80/t, que se paga solo si se usa.
+
+- **Ahorra Bs 633 mil por campaña** frente al plan habitual, en promedio sobre las 23 campañas (Bs 15,57 millones contra 14,94). En un año como el normal (2021) ahorra Bs 1,41 millones y no deja soya sin atender, contra 11.141 t del habitual; en el seco y el lluvioso cuesta Bs 200 mil más: es lo que se paga por tener la capacidad reservada sin usarla.
+- **Alcanza en las 23 campañas:** con lo contratado, ninguna queda con soya sin atender; con el habitual, 15 de 23 (cada campaña con su cosecha pronosticada).
+- **Por qué 10 turnos:** un turno reservado se paga en todas las campañas y se usa en las que aprietan: en la historia, 15 de 23 (65 %). Conviene si esa frecuencia por lo que ahorra pasa de lo que cuesta, Bs 20 por tonelada recibida. La alternativa más barata, mandar la soya de Cuatro Cañadas al tercero, cuesta Bs 52 más por tonelada: 0,65 × 52 = Bs 34, sí conviene. El programa hace esa cuenta turno por turno y semana por semana. Sin redondear, el programa pide 3, 6 y 0,29 turnos; se contratan enteros, hacia arriba.
+- **Por qué sin silo bolsa:** el silo cuesta Bs 35 por tonelada de capacidad y un turno extra recibe la tonelada por Bs 20; con turnos que alcanzan, el silo no se usa ni sabiendo el año. Con el turno a Bs 40.000, el robusto contrataría 3.800 t de silo (Sensibilidad).
+- **Saber cómo viene el año vale Bs 106 mil por campaña** (valor de la información, promedio sobre las 23 campañas): el plan perfecto cuesta Bs 14,83 millones contra 14,94 del robusto. Es lo máximo que convendría pagar por un pronóstico perfecto de la lluvia, solo para esta decisión.
+
+### Supuestos
+
+| Supuesto | Valor | De dónde sale |
+| :-- | :-- | :-- |
+| Planta propia (Montero) | 6.500 t/día, 6 días por semana | La planta del pronóstico. Ubicada en el corredor agroindustrial del Norte Integrado (−17,34; −63,25). |
+| Acopio de terceros (Pailón) | cupo de 500 t/día, 6 días; Bs 80/t recibida | El otro polo de silos de la región. En plena cosecha recibe a sus propios clientes y le da a la empresa un cupo chico; la tarifa cubre recepción, secado y almacenaje. |
+| Flete | Bs 0,60 por t·km; ruta = línea recta × 1,3 | Camión de 28 t que vuelve vacío. El factor 1,3 cubre caminos, puentes y rodeos. |
+| Silo bolsa | Bs 35/t de capacidad por campaña; hasta 6.000 t por zona; bolsas de 200 t | Bolsa, embolsado y extracción. El tope son las bolsas y embolsadoras libres en la zona en plena cosecha. |
+| Turno extra | Bs 20.000 por turno; agrega 1.000 t ese día; hasta 6 por semana | Un turno nocturno en un día de recepción: personal con recargo, laboratorio y energía. Agrega menos que un turno normal porque la secadora limita. |
+| Penalidad | margen de Bs 150/t + el flete a la planta | Lo que se pierde si la soya se va a la competencia: el margen de acopio (lo que se gana entre comprar en la zona y vender, antes del flete). Se suma el flete porque la tonelada que no llega no lo paga: así perder soya cuesta el margen en todas las zonas. |
+| Cola tolerada | 1 día de recepción (6.500 t en la planta) | Un camión con soya recién cosechada espera hasta un día; más que eso, el grano húmedo se calienta y el productor entrega en otra planta. |
+| Escenarios de la decisión | las 23 campañas 2002-2024, peso 1/23 cada una | Promedio muestral: el costo esperado es el promedio de lo que habría costado cada campaña que ocurrió. Seco, normal y lluvioso son tres de ellas y solo se muestran. |
+
+| Zona | Ruta a la planta (km) | Ruta al tercero (km) | Flete a la planta (Bs/t) | Flete al tercero (Bs/t) | Penalidad (Bs/t) |
+| :-- | --: | --: | --: | --: | --: |
+| Cuatro Cañadas | 120 | 73 | 72 | 44 | 222 |
+| San Julián | 107 | 109 | 64 | 66 | 214 |
+| San Pedro | 82 | 160 | 49 | 96 | 199 |
+| Mineros | 32 | 105 | 19 | 63 | 169 |
+| Charagua | 354 | 315 | 213 | 189 | 363 |
+
+### Los tres planes (millones de Bs · t sin atender)
+
+| Plan | Seco (2016) | Normal (2021) | Lluvioso (2008) | Promedio en las 23 campañas |
+| :-- | --: | --: | --: | --: |
+| Habitual | 11,48 · 0 t | 17,43 · 11.141 t | 14,67 · 0 t | 15,57 · 5.685 t |
+| Robusto (dos etapas) | 11,68 · 0 t | 16,02 · 0 t | 14,87 · 0 t | 14,94 · 0 t |
+| Perfecto (sabiendo el año) | 11,48 · 0 t | 15,98 · 0 t | 14,67 · 0 t | 14,83 · 0 t |
+
+| Plan | Seco (2016) | Normal (2021) | Lluvioso (2008) |
+| :-- | --: | --: | --: |
+| Habitual | nada | nada | nada |
+| Robusto (dos etapas) | 10 turnos | 10 turnos · 1.141 t a terceros | 10 turnos |
+| Perfecto (sabiendo el año) | nada | 11,1 turnos | nada |
+
+| Millones de Bs | Habitual | Robusto (dos etapas) | Perfecto (sabiendo el año) |
+| :-- | --: | --: | --: |
+| Flete | 15,056 | 15,725 | 15,758 |
+| Tarifa del tercero | 0,000 | 0,091 | 0,000 |
+| Silo bolsa | 0,000 | 0,000 | 0,000 |
+| Turnos extra | 0,000 | 0,200 | 0,223 |
+| Penalidad (soya sin atender) | 2,373 | 0,000 | 0,000 |
+| **Total** | 17,429 | 16,017 | 15,981 |
+
+![Costo y soya sin atender por plan](../docs/img/planes.png)
+
+![Uso de la capacidad con el plan robusto](../docs/img/uso_capacidad.png)
+
+### La decisión en todas las campañas
+
+| Plan | Contrata | Costo medio (millones de Bs) | Sin atender medio (t) | Campañas con soya sin atender |
+| :-- | :-- | --: | --: | --: |
+| Habitual | nada | 15,57 | 5.685 | 15 de 23 |
+| Robusto (dos etapas) | 10 turnos | 14,94 | 0 | 0 de 23 |
+| Perfecto (sabiendo el año) | lo justo para cada campaña | 14,83 | 0 | 0 de 23 |
+
+### Sensibilidad de la decisión
+
+| Supuesto | Cambio | Silo bolsa (t) | Turnos | Ahorro frente al habitual | Valor de la información | Campañas cortas con el robusto (de 23) |
+| :-- | :-- | --: | --: | --: | --: | --: |
+| Caso |  | 0 | 10 | Bs 633 mil | Bs 106 mil | 0 |
+| Margen de acopio | 150 → 75 Bs/t | 0 | 10 | Bs 206 mil | Bs 106 mil | 0 |
+| Margen de acopio | 150 → 300 Bs/t | 0 | 10 | Bs 1,49 millones | Bs 106 mil | 0 |
+| Silo bolsa | 35 → 17,5 Bs/t | 9.800 | 0 | Bs 658 mil | Bs 95 mil | 0 |
+| Turno extra | 20.000 → 40.000 Bs | 3.800 | 0 | Bs 552 mil | Bs 102 mil | 0 |
+| Cupo del acopio de terceros | 500 → 0 t/día | 0 | 12 | Bs 603 mil | Bs 137 mil | 2 |
+| Cupo del acopio de terceros | 500 → 1.000 t/día | 0 | 10 | Bs 633 mil | Bs 106 mil | 0 |
+| Cola tolerada | 1 → 0 días | 1.200 | 13 | Bs 1,21 millones | Bs 137 mil | 0 |
+| Cola tolerada | 1 → 2 días | 0 | 4 | Bs 178 mil | Bs 57 mil | 0 |
+
+Lo que conviene contratar se mueve con cola tolerada, cupo del acopio de terceros, silo bolsa y turno extra; no con margen de acopio. El ahorro frente al habitual es lo que más cambia con margen de acopio (Bs 633 mil en el caso, Bs 1,49 millones con 300 Bs/t): mide sobre todo la soya que el habitual deja ir.
+
+## Lo que muestra la demo web
+
+Lo que muestra la demo web con el JSON de export-web (modelo cuadrático). La página elige las campañas igual que el repo; la diferencia en las cifras sale del modelo (cuadrático en la página, el elegido por validación aquí). La última columna es la cuenta de la página con la clave nueva `modelo_tramos`.
+
+| Escenario | Acopio (página / repo) | Semanas sobre (página / repo) | Días de cola (página / repo) | Página con `modelo_tramos` (acopio · cola) |
+| :-- | --: | --: | --: | --: |
+| Seco (2016) | 192 mil t / 187 mil t | 0 / 0 | 0,0 / 0,0 | 186 mil t · 0,0 días |
+| Normal (2021) | 238 mil t / 246 mil t | 3 / 3 | 2,0 / 2,7 | 246 mil t · 2,7 días |
+| Lluvioso (2008) | 202 mil t / 213 mil t | 1 / 1 | 0,1 / 0,4 | 213 mil t · 0,4 días |

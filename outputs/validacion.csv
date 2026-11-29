@@ -1,0 +1,4 @@
+modelo,n_parametros,parametros,mae_dentro_t_ha,r2_dentro,mae_fuera_t_ha,r2_fuera,error_estandar_mae_fuera,elegido
+lineal,2,a=1.4280; b=1.5048,0.2813,0.3381,0.3012,0.1942,0.0338,0
+cuadratico,3,a=-2.2581; b=12.3739; c=-7.5491,0.1399,0.8525,0.1486,0.8351,0.0116,0
+tramos,5,nivel=2.7903; pendiente_seca=4.9486; pendiente_humeda=-1.3652; quiebre_seco=0.6700; quiebre_humedo=0.7700,0.1146,0.8861,0.1194,0.8757,0.0097,1

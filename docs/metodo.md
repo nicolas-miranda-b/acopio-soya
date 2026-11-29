@@ -1,0 +1,337 @@
+# Método
+
+De la lluvia del verano a la fila de camiones en la planta, y de ahí a qué contratar antes de la
+cosecha, paso a paso. Cada fórmula dice en qué módulo de `src/acopio/` está. Los símbolos: $z$ es
+una zona, $t$ una campaña, $s$ una semana de llegada (0 a 11), $d$ un destino (la planta o el
+acopio de terceros) y $\omega$ un escenario. Plata en bolivianos (Bs), cantidades en toneladas (t),
+horizonte de una campaña.
+
+## 1. Lluvia de campaña (dato real) · `lluvia.py`
+
+NASA POWER da, para cada mes $m$, el promedio diario de lluvia $p_m$ en mm/día. Los milímetros del
+mes son $p_m \cdot d_m$, con $d_m$ los días del mes. La lluvia de la campaña $t$ en la zona $z$ es
+la de noviembre del año anterior a marzo:
+
+$$
+L_{z,t} = \sum_{m \,\in\, \{\text{nov}_{t-1},\ \text{dic}_{t-1},\ \text{ene}_t,\ \text{feb}_t,\ \text{mar}_t\}} p_m \, d_m
+$$
+
+Con los datos de 2001 a 2024 hay 23 campañas completas (2002 a 2024) en 5 zonas: 115 filas.
+
+## 2. Rendimientos simulados · `simulacion.py`
+
+Sin rendimientos públicos por zona y campaña, se simulan con una regla conocida. La respuesta
+relativa a la lluvia es una meseta con dos caídas lineales:
+
+$$
+r(L) =
+\begin{cases}
+\max\!\left(0{,}25,\ 1 - \dfrac{650 - L}{520}\right) & L < 650 \\[6pt]
+1 & 650 \le L \le 900 \\[6pt]
+\max\!\left(0{,}7,\ 1 - \dfrac{L - 900}{1400}\right) & L > 900
+\end{cases}
+$$
+
+Por debajo de 650 mm cada 100 mm menos cuestan 0,53 t/ha; por encima de 900 mm el exceso de agua
+(enfermedades, cosecha difícil) cuesta 0,20 t/ha cada 100 mm. El rendimiento de la zona:
+
+$$
+Y_{z,t} = \max\big(0{,}4,\ 2{,}75 \cdot f_z \cdot r(L_{z,t}) \cdot \varepsilon_{z,t}\big),
+\qquad \varepsilon_{z,t} \sim \mathcal{N}(1,\ 0{,}06^2)
+$$
+
+con $f_z$ el factor de la zona (potencial relativo a la región). El ruido sale de
+`numpy.random.default_rng(20261129)`, recorriendo zona por zona y campaña por campaña. Se anota
+como se registraría: $L$ en mm enteros y $Y$ con dos decimales.
+
+## 3. Modelos de rendimiento · `modelos.py`
+
+Variable explicativa $x = L / 1000$ (miles de mm). Respuesta: el rendimiento relativo a la región,
+$y = Y_{z,t} / f_z$, que pone todas las zonas en la misma base.
+
+| Modelo | Fórmula | Parámetros |
+|---|---|---:|
+| Lineal | $\hat y = a + b\,x$ | 2 |
+| Cuadrático | $\hat y = a + b\,x + c\,x^2$ | 3 |
+| Por tramos | $\hat y = \nu + \beta_s \min(x - k_1, 0) + \beta_h \max(x - k_2, 0)$, con $k_1 \le k_2$ | 5 |
+
+Lineal y cuadrático: mínimos cuadrados ordinarios. Por tramos: para cada par de quiebres
+$(k_1, k_2)$ de una grilla de 10 mm se resuelve por mínimos cuadrados $(\nu, \beta_s, \beta_h)$ y
+se queda el par con menor suma de cuadrados. La grilla va del quinto valor más chico de $x$ al
+quinto más grande, para que cada recta tenga datos.
+
+### Validación dejando una campaña fuera
+
+Para cada campaña $t$: se ajusta el modelo con las otras 22 y se predicen las 5 zonas de $t$
+($\hat y^{(-t)}$). Se deja fuera la campaña entera y no una fila porque las zonas de un mismo
+verano comparten el clima: dejar fuera una fila haría que el modelo ya «viera» ese verano en las
+otras cuatro zonas.
+
+$$
+\text{MAE}_\text{fuera} = \frac{1}{n} \sum_{i} \left| y_i - \hat y_i^{(-t_i)} \right|,
+\qquad
+R^2_\text{fuera} = 1 - \frac{\sum_i \big(y_i - \hat y_i^{(-t_i)}\big)^2}{\sum_i (y_i - \bar y)^2}
+$$
+
+El error estándar del MAE sale de los 23 MAE por campaña:
+$\text{EE} = \text{desvío}(\text{MAE}_t) / \sqrt{23}$.
+
+### Elección: regla de un error estándar
+
+Se toma el modelo de menor $\text{MAE}_\text{fuera}$. Si uno más simple (menos parámetros) queda a
+menos de un error estándar de él, se prefiere el más simple: la diferencia no alcanza para pagar
+la complejidad extra.
+
+## 4. Producción y acopio · `pronostico.py`
+
+Para una campaña con lluvia $L_z$ en cada zona (movida un $\Delta$ % en la sensibilidad):
+
+$$
+\hat Y_z = f_z \cdot \text{clip}\big(\hat y(L_z (1 + \Delta/100) / 1000),\ 0{,}3,\ 3{,}4\big)
+$$
+
+El recorte evita extrapolar fuera de lo razonable (es el mismo que usa la página).
+
+$$
+P_z = H_z \cdot \hat Y_z \qquad A_z = \pi \cdot P_z
+$$
+
+$H_z$ son las hectáreas de la zona, $P_z$ su producción y $A_z$ lo que llega a esta planta, con
+$\pi$ su participación (0,12).
+
+## 5. Curva de llegada · `llegada.py`
+
+Una campana de 12 semanas desde mediados de marzo:
+
+$$
+g(s) = \exp\!\left(-\tfrac{1}{2} \left(\frac{s - 4{,}2}{1{,}9}\right)^{2}\right), \quad s = 0, \dots, 11
+$$
+
+La zona $z$ cosecha $a_z$ semanas más tarde; su curva es la base corrida $0{,}8\,a_z$ semanas
+(interpolación lineal, cero antes de la semana 0) y normalizada:
+
+$$
+c_z(s) = \frac{g(s - 0{,}8\,a_z)}{\sum_{s'} g(s' - 0{,}8\,a_z)}, \qquad \sum_s c_z(s) = 1,\quad c_z(s) \ge 0
+$$
+
+Lo que se corre más allá de la semana 11 se recorta y se reparte al normalizar. Llegada semanal a
+la planta:
+
+$$
+Q_s = \sum_z A_z \, c_z(s)
+$$
+
+## 6. Cola de recepción · `cola.py`
+
+Con capacidad diaria $C$ (t/día) y $D$ días de recepción por semana, la planta recibe hasta
+$K = C \cdot D$ por semana. Con cola inicial $W_{-1} = 0$:
+
+$$
+R_s = \min(K,\ W_{s-1} + Q_s), \qquad W_s = W_{s-1} + Q_s - R_s
+$$
+
+$R_s$ es lo recibido y $W_s$ la cola al cierre de la semana. Se conserva el grano:
+
+$$
+\sum_{s' \le s} Q_{s'} = \sum_{s' \le s} R_{s'} + W_s \quad \text{para toda } s
+$$
+
+Indicadores:
+
+- **semanas sobre la capacidad**: cuántas $s$ cumplen $Q_s > K$;
+- **peor cola**: $W^\ast = \max_s W_s$, y en **días de cola**, $W^\ast / C$: cuántos días de
+  recepción a toda marcha hacen falta para vaciarla;
+- **camiones por día en la semana pico**: $\max_s Q_s / (D \cdot 28)$, con 28 t por camión;
+- **cola al cierre**: $W_{11}$, lo que sigue esperando al terminar las 12 semanas.
+
+## 7. Escenarios y sensibilidad · `pronostico.py`, `pipeline.py`
+
+- **Escenarios**: se ordenan las 23 campañas por la lluvia total $\sum_z L_{z,t}$ y se toman la
+  más seca, la mediana y la más lluviosa. Son veranos que ocurrieron, no inventados.
+- **Sensibilidad**: para cada escenario, la grilla $\Delta \in \{-40, -35, \dots, +40\}$ % de
+  lluvia por $C \in \{3.000, 3.250, \dots, 12.000\}$ t/día (los rangos de la página).
+
+## 8. Capacidad mínima · `pronostico.py`
+
+Para cada escenario y cada tolerancia $N \in \{0, 1, 2, 3\}$ días se busca
+
+$$
+C^\ast_N = \min \{ C : W^\ast(C) / C \le N \}
+$$
+
+$W^\ast(C)$ no crece cuando $C$ crece (con más capacidad se recibe al menos lo mismo cada semana)
+y $1/C$ baja, así que $W^\ast(C)/C$ es no creciente y alcanza con una bisección entre 0 y
+$\max_s Q_s / D$ (con esa capacidad nunca hay cola). El resultado se redondea hacia arriba a
+toneladas enteras y se comprueba que una tonelada menos ya no cumple.
+
+## 9. La red de acopio · `config.py`, `red.py`
+
+Todo lo de esta sección es **supuesto** (los valores y de dónde sale cada uno están en
+`config.SupuestosRed`, `config.AcopioTerceros` y en la tabla de supuestos del README).
+
+**Destinos.** La planta propia $p$ (Montero; $C_p = 6.500$ t/día, $D_p = 6$ días) y un acopio de
+terceros $q$ (Pailón; un cupo de $C_q = 500$ t/día, $D_q = 6$ días) que cobra $\tau_q = $ Bs 80 por
+tonelada recibida ($\tau_p = 0$). Capacidad semanal $K_d = C_d D_d$.
+
+**Flete.** Con $\text{dist}(z, d)$ la distancia en línea recta entre el centro de la zona y el
+destino (fórmula del semiverseno, radio 6.371 km), $\rho = 1{,}3$ de rodeo y
+$\varphi = $ Bs 0,60 por t·km:
+
+$$
+f_{z,d} = \varphi \, \rho \, \text{dist}(z, d) \qquad \text{(Bs/t)}
+$$
+
+**Penalidad.** Con $m = $ Bs 150/t el margen de acopio y $h(z)$ la planta propia más cercana:
+
+$$
+\pi_z = m + f_{z,h(z)}
+$$
+
+Una tonelada que no llega no paga flete; sin el segundo término, perder la soya de la zona más
+lejana parecería barato. Con él, perder una tonelada cuesta $m$ más que recibirla en la planta,
+venga de donde venga: es el margen que se va a la competencia.
+
+**Cosecha semanal.** Lo que la zona $z$ tiene para entregar en la semana $s$ de la campaña
+$\omega$ es su llegada de §5, con la lluvia de esa campaña y el modelo elegido:
+$H_{z,s,\omega} = A_{z,\omega}\, c_z(s)$. En la red, un escenario $\omega$ es una de las 23
+campañas 2002 a 2024.
+
+**Cola tolerada.** $N = 1$ día de recepción: un destino puede tener al cierre de la semana hasta
+$\bar W_d = N\,C_d$ toneladas esperando (6.500 t en la planta). Lo que pasaría de ahí no espera: se
+va a otra planta y queda **sin atender**. Al cierre de la campaña no queda cola ni silo.
+
+## 10. Los tres planes · `red.py`
+
+### Plan habitual (simulado)
+
+Cada zona entrega todo en $h(z)$, la planta propia más cercana (hay una: todas van a Montero), sin
+silo ni turnos. La cola de §6 con tope: con $Q_s = \sum_{z: h(z)=p} H_{z,s}$,
+
+$$
+R_s = \min(K_p,\ W_{s-1} + Q_s), \quad
+U_s = \max\big(0,\ W_{s-1} + Q_s - R_s - \bar W_p\big), \quad
+W_s = W_{s-1} + Q_s - R_s - U_s
+$$
+
+y en la última semana todo lo que sigue esperando pasa a $U$. Es `cola.simular_cola` con
+`max_dias_cola=N`. Lo sin atender de cada semana se reparte entre las zonas en proporción a lo
+que cada una cosechó esa semana. Como $\bar W_p < K_p$ (un día es menos que una semana),
+$U_s \le Q_s$ y el reparto nunca da envíos negativos.
+
+### Programa lineal (perfecto y robusto)
+
+Variables. **Primera etapa**, comunes a todos los escenarios: $K^\text{silo}_z \ge 0$, toneladas de
+silo bolsa contratadas en la zona, y $r_s \ge 0$, turnos extra reservados para la semana $s$.
+**Segunda etapa**, una copia por escenario $\omega$: el envío $x_{z,d,s,\omega} \ge 0$, lo guardado
+en silo al cierre $S_{z,s,\omega} \ge 0$, la cola al cierre $W_{d,s,\omega} \ge 0$ y lo sin
+atender $U_{z,s,\omega} \ge 0$.
+
+Objetivo, con $p_\omega$ el peso de cada campaña, $\sigma = $ Bs 35 por t de silo y campaña y
+$\kappa = $ Bs 20.000 por turno:
+
+$$
+\min\ \sum_z \sigma\, K^\text{silo}_z + \sum_s \kappa\, r_s
++ \sum_\omega p_\omega \Big[ \sum_{z,d,s} (f_{z,d} + \tau_d)\, x_{z,d,s,\omega}
++ \sum_{z,s} \pi_z\, U_{z,s,\omega} \Big]
+$$
+
+Restricciones, para cada escenario $\omega$ (con $S_{z,-1} = W_{d,-1} = 0$):
+
+1. **Conservación por zona.** Lo cosechado en la semana más lo que había en el silo es lo enviado
+   más lo que queda en el silo más lo no atendido:
+   $$H_{z,s,\omega} + S_{z,s-1,\omega} = \sum_d x_{z,d,s,\omega} + S_{z,s,\omega} + U_{z,s,\omega},
+   \qquad S_{z,11,\omega} = 0$$
+2. **Capacidad de cada destino**, con los turnos extra en la planta ($T = 1.000$ t por turno):
+   $$0 \le R_{d,s,\omega} = W_{d,s-1,\omega} + \sum_z x_{z,d,s,\omega} - W_{d,s,\omega}
+   \le K_d + T\, r_s\, [d = p]$$
+3. **Cola tolerada**: $W_{d,s,\omega} \le \bar W_d$ y $W_{d,11,\omega} = 0$.
+4. **Tope de silo**: $S_{z,s,\omega} \le K^\text{silo}_z \le \bar S$, con $\bar S = 6.000$ t por zona.
+5. **Tope de turnos**: $r_s \le \bar r = 6$ por semana (uno por día de recepción).
+
+Sumando 1 sobre zonas y semanas y 2 sobre destinos y semanas, con silo y cola vacíos al cierre,
+se conserva el grano en total: $\sum H = \sum R + \sum U$.
+
+La cola no tiene costo hasta el tope: es la misma tolerancia del plan habitual. Por eso el
+programa la necesita como variable (no está entre lo que se contrata): sin ella, un plan que
+deja esperar a los camiones un día no sería factible y el habitual podría salir más barato que el
+óptimo.
+
+- **Perfecto**: un solo escenario con $p_\omega = 1$; el silo y los turnos se eligen sabiendo el
+  año.
+- **Robusto**: las 23 campañas, cada una con $p_\omega = 1/23$ (aproximación por promedio
+  muestral: el costo esperado es el promedio de lo que habría costado cada campaña que ocurrió).
+  Es un solo programa con una primera etapa común y 23 copias de la segunda (unas 6.100 variables).
+  La primera etapa se redondea hacia arriba a bolsas enteras de 200 t y a turnos enteros, y se
+  vuelve a resolver la segunda etapa de cada campaña con eso fijo: los costos que se informan son
+  los del plan contratable.
+- **Seco, normal y lluvioso** (§7) son tres de esas campañas: sus planes son los de su campaña y
+  solo se muestran. No se usan pesos por tercil (8/23, 7/23, 8/23): las campañas que representan
+  al seco y al lluvioso son las de menos soya de su tercil, así que esos pesos suponían que la
+  planta se aprieta en el 30 % de las campañas, contra 15 de 23 en la historia.
+
+Se resuelve con `scipy.optimize.linprog(method="highs")` y matrices ralas. **Desempate**: entre los
+planes de costo mínimo puede haber varios (la cola no cuesta, y dos semanas pueden dar igual), así
+que se resuelve una segunda vez minimizando las toneladas-semana en cola y en silo, con el costo
+fijado en su óptimo (más una tolerancia de $10^{-11}$ relativa; si HiGHS no la acepta, $10^{-9}$ o
+$10^{-7}$). Así el plan no deja esperar grano sin motivo y la solución no depende de qué óptimo
+encuentra primero el solver. Al redondear la primera etapa se descuenta una milésima de turno o de
+bolsa, para que los restos del solver ($10^{-8}$) no se vuelvan un turno entero.
+
+### Por qué el perfecto no cuesta más que el habitual ni que el robusto
+
+El habitual cumple las cinco restricciones (silo y turnos en cero, la cola con su tope, lo que pasa
+del tope como $U$): es un punto factible del programa del perfecto, así que el óptimo no puede
+costar más. El robusto fija la primera etapa sin saber el año; el perfecto la elige sabiéndolo, con
+el mismo programa: en cada escenario $\text{costo}_\text{perfecto} \le \text{costo}_\text{robusto}$.
+El robusto sí puede costar más que el habitual en un año que no lo necesita (paga lo reservado sin
+usarlo); en promedio sobre las campañas no, porque «no contratar nada» es una primera etapa
+posible (salvo lo que agrega redondear hacia arriba, que las pruebas comprueban).
+
+### Valor de la información y ahorro
+
+Con $\bar{c}_\text{plan} = \frac{1}{23}\sum_\omega \text{costo}_\text{plan}(\omega)$, el promedio
+sobre las 23 campañas:
+
+$$
+\text{VI} = \bar c_\text{robusto} - \bar c_\text{perfecto} \ge 0,
+\qquad
+\text{ahorro} = \bar c_\text{habitual} - \bar c_\text{robusto}
+$$
+
+El VI es lo máximo que convendría pagar por saber en enero cómo viene el año, para esta decisión.
+Como son promedios sobre todas las campañas, no dependen de qué campaña representa cada tercil.
+
+### Las 23 campañas y la sensibilidad
+
+- Cada campaña se opera con el silo y los turnos del robusto (su segunda etapa), con el habitual y
+  con el perfecto. Se informa el costo medio y en cuántas campañas queda soya sin atender. Es una
+  evaluación dentro de muestra: la decisión se toma con esas mismas campañas.
+- Sensibilidad: el robusto se vuelve a decidir sobre las 23 campañas con el margen a la mitad y al
+  doble, el silo a la mitad, el turno al doble, el cupo del tercero en cero y al doble, y la cola
+  tolerada en 0 y 2 días; ahorro y VI son promedios sobre las 23.
+
+## 11. Lo que comprueban las pruebas · `tests/`
+
+- conservación semana a semana (lo que llega = lo recibido + la cola) en 40 casos al azar y en los
+  tres escenarios;
+- la curva de llegada suma 1, no tiene negativos y llega más tarde con más atraso;
+- cada modelo recupera los parámetros de un caso sintético conocido (incluidos los quiebres de la
+  meseta);
+- la validación deja fuera cada campaña exactamente una vez y cada fila se prueba una sola vez;
+- más lluvia en el tramo seco da más producción, con los tres modelos; más capacidad nunca da más
+  cola, en toda la grilla;
+- la capacidad mínima cumple y una tonelada menos no;
+- el parseo de una respuesta grabada de NASA POWER (sin red) y que las respuestas guardadas rearman
+  `lluvia_scz.json`;
+- `export-web` da las mismas claves que el JSON de la página, con el mismo contenido, y solo
+  agrega `modelo_tramos` y `red`; con `modelo_tramos`, la cuenta de la página da el acopio del
+  repo;
+- la red (`tests/test_red.py`): conservación por zona y en total en el habitual, el perfecto y el
+  robusto; ninguna capacidad, tope de silo, tope de turnos ni cola tolerada se excede; el perfecto
+  cuesta igual o menos que el habitual y que el robusto en cada escenario; lo sin atender no sube
+  si sube la capacidad de la planta, el cupo del tercero o el tope de turnos; casos chicos
+  resueltos a mano (silo que guarda una semana, turno más barato que el silo, tercero más barato
+  que perder la soya, la cola tolerada, la reserva en dos etapas según la probabilidad); que el
+  robusto se decide sobre las 23 campañas con peso igual y cuesta en promedio igual o menos que el
+  habitual; que el perfecto cuesta igual o menos que el robusto en cada campaña; la penalidad; la
+  cola con tope; determinismo.

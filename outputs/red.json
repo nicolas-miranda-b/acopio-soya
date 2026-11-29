@@ -1,0 +1,2166 @@
+{
+  "aviso": "Red de acopio simulada: la ubicación de la planta y del acopio de terceros, el flete, las tarifas, el silo bolsa, los turnos y la penalidad son supuestos. Las cosechas salen del pronóstico con lluvia real; el ahorro es de escenario, no medido.",
+  "moneda": "Bs",
+  "unidad": "t",
+  "horizonte": "una campaña: 12 semanas de llegada desde el lunes 2025-03-17 (calendario nominal)",
+  "primera_semana": "2025-03-17",
+  "supuestos": {
+    "flete_bs_t_km": 0.6,
+    "rodeo": 1.3,
+    "silo_bs_t": 35,
+    "silo_tope_t": 6000,
+    "silo_bolsa_t": 200,
+    "turno_bs": 20000,
+    "turno_t": 1000,
+    "turnos_tope_semana": 6,
+    "margen_bs_t": 150,
+    "dias_cola": 1
+  },
+  "destinos": [
+    {
+      "clave": "planta",
+      "nombre": "Planta propia (Montero)",
+      "lat": -17.34,
+      "lon": -63.25,
+      "recepcion_t_dia": 6500,
+      "dias_semana": 6,
+      "tarifa_bs_t": 0,
+      "propio": true
+    },
+    {
+      "clave": "terceros",
+      "nombre": "Acopio de terceros (Pailón)",
+      "lat": -17.66,
+      "lon": -62.72,
+      "recepcion_t_dia": 500,
+      "dias_semana": 6,
+      "tarifa_bs_t": 80,
+      "propio": false
+    }
+  ],
+  "zonas": [
+    {
+      "zona": "Cuatro Cañadas",
+      "destino_habitual": "planta",
+      "km": {
+        "planta": 120.5,
+        "terceros": 73.3
+      },
+      "flete_bs_t": {
+        "planta": 72.3,
+        "terceros": 43.99
+      },
+      "penalidad_bs_t": 222.3
+    },
+    {
+      "zona": "San Julián",
+      "destino_habitual": "planta",
+      "km": {
+        "planta": 106.9,
+        "terceros": 109.3
+      },
+      "flete_bs_t": {
+        "planta": 64.17,
+        "terceros": 65.57
+      },
+      "penalidad_bs_t": 214.17
+    },
+    {
+      "zona": "San Pedro",
+      "destino_habitual": "planta",
+      "km": {
+        "planta": 81.6,
+        "terceros": 160.5
+      },
+      "flete_bs_t": {
+        "planta": 48.97,
+        "terceros": 96.29
+      },
+      "penalidad_bs_t": 198.97
+    },
+    {
+      "zona": "Mineros",
+      "destino_habitual": "planta",
+      "km": {
+        "planta": 31.9,
+        "terceros": 105.1
+      },
+      "flete_bs_t": {
+        "planta": 19.15,
+        "terceros": 63.05
+      },
+      "penalidad_bs_t": 169.15
+    },
+    {
+      "zona": "Charagua",
+      "destino_habitual": "planta",
+      "km": {
+        "planta": 354.2,
+        "terceros": 314.8
+      },
+      "flete_bs_t": {
+        "planta": 212.53,
+        "terceros": 188.9
+      },
+      "penalidad_bs_t": 362.53
+    }
+  ],
+  "pesos": {
+    "criterio": "promedio muestral: las campañas históricas, cada una con el mismo peso",
+    "campanas": [
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024
+    ],
+    "peso": 0.0435
+  },
+  "pesos_tercil": {
+    "seco": 0.3478,
+    "normal": 0.3043,
+    "lluvioso": 0.3478
+  },
+  "campanas_por_tercil": {
+    "seco": 8,
+    "normal": 7,
+    "lluvioso": 8
+  },
+  "decision": {
+    "silo_t": {
+      "Cuatro Cañadas": 0,
+      "San Julián": 0,
+      "San Pedro": 0,
+      "Mineros": 0,
+      "Charagua": 0
+    },
+    "silo_total_t": 0,
+    "turnos": [
+      0,
+      0,
+      0,
+      0,
+      3,
+      6,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "turnos_total": 10,
+    "semanas_con_turnos": [
+      {
+        "semana": "2025-04-14",
+        "turnos": 3
+      },
+      {
+        "semana": "2025-04-21",
+        "turnos": 6
+      },
+      {
+        "semana": "2025-04-28",
+        "turnos": 1
+      }
+    ],
+    "costo_contratado_bs": 200000,
+    "sin_redondear": {
+      "silo_t": 0.0,
+      "turnos": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        3.0,
+        6.0,
+        0.29,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "no_alcanza": {},
+    "n_campanas": 23,
+    "campanas_con_sin_atender": {
+      "habitual": 15,
+      "robusto": 0,
+      "perfecto": 0
+    }
+  },
+  "planes": {
+    "seco": {
+      "campana": 2016,
+      "habitual": {
+        "costo_bs": {
+          "flete": 11484990,
+          "tarifas": 0,
+          "silo": 0,
+          "turnos": 0,
+          "penalidad": 0,
+          "total": 11484990
+        },
+        "sin_atender_t": 0,
+        "recibido_t": {
+          "planta": 186513,
+          "terceros": 0
+        },
+        "silo_t": {
+          "Cuatro Cañadas": 0,
+          "San Julián": 0,
+          "San Pedro": 0,
+          "Mineros": 0,
+          "Charagua": 0
+        },
+        "turnos": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cola_max_t": 0,
+        "uso": {
+          "cosecha_t": [
+            822,
+            4596,
+            11990,
+            22413,
+            32493,
+            36923,
+            32980,
+            23213,
+            12900,
+            5669,
+            1972,
+            543
+          ],
+          "planta_t": [
+            822,
+            4596,
+            11990,
+            22413,
+            32493,
+            36923,
+            32980,
+            23213,
+            12900,
+            5669,
+            1972,
+            543
+          ],
+          "terceros_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "capacidad_planta_t": [
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000
+          ],
+          "turnos": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "silo_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "cola_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sin_atender_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "robusto": {
+        "costo_bs": {
+          "flete": 11484990,
+          "tarifas": 0,
+          "silo": 0,
+          "turnos": 200000,
+          "penalidad": 0,
+          "total": 11684990
+        },
+        "sin_atender_t": 0,
+        "recibido_t": {
+          "planta": 186513,
+          "terceros": 0
+        },
+        "silo_t": {
+          "Cuatro Cañadas": 0,
+          "San Julián": 0,
+          "San Pedro": 0,
+          "Mineros": 0,
+          "Charagua": 0
+        },
+        "turnos": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          3.0,
+          6.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cola_max_t": 0,
+        "uso": {
+          "cosecha_t": [
+            822,
+            4596,
+            11990,
+            22413,
+            32493,
+            36923,
+            32980,
+            23213,
+            12900,
+            5669,
+            1972,
+            543
+          ],
+          "planta_t": [
+            822,
+            4596,
+            11990,
+            22413,
+            32493,
+            36923,
+            32980,
+            23213,
+            12900,
+            5669,
+            1972,
+            543
+          ],
+          "terceros_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "capacidad_planta_t": [
+            39000,
+            39000,
+            39000,
+            39000,
+            42000,
+            45000,
+            40000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000
+          ],
+          "turnos": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            3.0,
+            6.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "silo_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "cola_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sin_atender_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "perfecto": {
+        "costo_bs": {
+          "flete": 11484990,
+          "tarifas": 0,
+          "silo": 0,
+          "turnos": 0,
+          "penalidad": 0,
+          "total": 11484990
+        },
+        "sin_atender_t": 0,
+        "recibido_t": {
+          "planta": 186513,
+          "terceros": 0
+        },
+        "silo_t": {
+          "Cuatro Cañadas": 0,
+          "San Julián": 0,
+          "San Pedro": 0,
+          "Mineros": 0,
+          "Charagua": 0
+        },
+        "turnos": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cola_max_t": 0,
+        "uso": {
+          "cosecha_t": [
+            822,
+            4596,
+            11990,
+            22413,
+            32493,
+            36923,
+            32980,
+            23213,
+            12900,
+            5669,
+            1972,
+            543
+          ],
+          "planta_t": [
+            822,
+            4596,
+            11990,
+            22413,
+            32493,
+            36923,
+            32980,
+            23213,
+            12900,
+            5669,
+            1972,
+            543
+          ],
+          "terceros_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "capacidad_planta_t": [
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000
+          ],
+          "turnos": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "silo_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "cola_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sin_atender_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "normal": {
+      "campana": 2021,
+      "habitual": {
+        "costo_bs": {
+          "flete": 15056093,
+          "tarifas": 0,
+          "silo": 0,
+          "turnos": 0,
+          "penalidad": 2372841,
+          "total": 17428934
+        },
+        "sin_atender_t": 11141,
+        "recibido_t": {
+          "planta": 234929,
+          "terceros": 0
+        },
+        "silo_t": {
+          "Cuatro Cañadas": 0,
+          "San Julián": 0,
+          "San Pedro": 0,
+          "Mineros": 0,
+          "Charagua": 0
+        },
+        "turnos": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cola_max_t": 6500,
+        "uso": {
+          "cosecha_t": [
+            1133,
+            6125,
+            15811,
+            29558,
+            42752,
+            48522,
+            43368,
+            30623,
+            17130,
+            7608,
+            2687,
+            755
+          ],
+          "planta_t": [
+            1133,
+            6125,
+            15811,
+            29558,
+            39000,
+            39000,
+            39000,
+            37123,
+            17130,
+            7608,
+            2687,
+            755
+          ],
+          "terceros_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "capacidad_planta_t": [
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000
+          ],
+          "turnos": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "silo_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "cola_t": [
+            0,
+            0,
+            0,
+            0,
+            3752,
+            6500,
+            6500,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sin_atender_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            6773,
+            4368,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "robusto": {
+        "costo_bs": {
+          "flete": 15725425,
+          "tarifas": 91309,
+          "silo": 0,
+          "turnos": 200000,
+          "penalidad": 0,
+          "total": 16016734
+        },
+        "sin_atender_t": 0,
+        "recibido_t": {
+          "planta": 244929,
+          "terceros": 1141
+        },
+        "silo_t": {
+          "Cuatro Cañadas": 0,
+          "San Julián": 0,
+          "San Pedro": 0,
+          "Mineros": 0,
+          "Charagua": 0
+        },
+        "turnos": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          3.0,
+          6.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cola_max_t": 6500,
+        "uso": {
+          "cosecha_t": [
+            1133,
+            6125,
+            15811,
+            29558,
+            42752,
+            48522,
+            43368,
+            30623,
+            17130,
+            7608,
+            2687,
+            755
+          ],
+          "planta_t": [
+            1133,
+            6125,
+            15811,
+            29558,
+            42000,
+            45000,
+            40000,
+            37123,
+            17130,
+            7608,
+            2687,
+            755
+          ],
+          "terceros_t": [
+            0,
+            0,
+            0,
+            0,
+            752,
+            390,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "capacidad_planta_t": [
+            39000,
+            39000,
+            39000,
+            39000,
+            42000,
+            45000,
+            40000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000
+          ],
+          "turnos": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            3.0,
+            6.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "silo_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "cola_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            3132,
+            6500,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sin_atender_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "perfecto": {
+        "costo_bs": {
+          "flete": 15757729,
+          "tarifas": 0,
+          "silo": 0,
+          "turnos": 222827,
+          "penalidad": 0,
+          "total": 15980556
+        },
+        "sin_atender_t": 0,
+        "recibido_t": {
+          "planta": 246070,
+          "terceros": 0
+        },
+        "silo_t": {
+          "Cuatro Cañadas": 0,
+          "San Julián": 0,
+          "San Pedro": 0,
+          "Mineros": 0,
+          "Charagua": 0
+        },
+        "turnos": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          3.75,
+          6.0,
+          1.39,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cola_max_t": 6500,
+        "uso": {
+          "cosecha_t": [
+            1133,
+            6125,
+            15811,
+            29558,
+            42752,
+            48522,
+            43368,
+            30623,
+            17130,
+            7608,
+            2687,
+            755
+          ],
+          "planta_t": [
+            1133,
+            6125,
+            15811,
+            29558,
+            42752,
+            45000,
+            40390,
+            37123,
+            17130,
+            7608,
+            2687,
+            755
+          ],
+          "terceros_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "capacidad_planta_t": [
+            39000,
+            39000,
+            39000,
+            39000,
+            42752,
+            45000,
+            40390,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000
+          ],
+          "turnos": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            3.75,
+            6.0,
+            1.39,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "silo_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "cola_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            3522,
+            6500,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sin_atender_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "lluvioso": {
+      "campana": 2008,
+      "habitual": {
+        "costo_bs": {
+          "flete": 14669031,
+          "tarifas": 0,
+          "silo": 0,
+          "turnos": 0,
+          "penalidad": 0,
+          "total": 14669031
+        },
+        "sin_atender_t": 0,
+        "recibido_t": {
+          "planta": 212766,
+          "terceros": 0
+        },
+        "silo_t": {
+          "Cuatro Cañadas": 0,
+          "San Julián": 0,
+          "San Pedro": 0,
+          "Mineros": 0,
+          "Charagua": 0
+        },
+        "turnos": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cola_max_t": 2629,
+        "uso": {
+          "cosecha_t": [
+            962,
+            5163,
+            13287,
+            25072,
+            36423,
+            41629,
+            37599,
+            26946,
+            15379,
+            7008,
+            2553,
+            744
+          ],
+          "planta_t": [
+            962,
+            5163,
+            13287,
+            25072,
+            36423,
+            39000,
+            39000,
+            28175,
+            15379,
+            7008,
+            2553,
+            744
+          ],
+          "terceros_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "capacidad_planta_t": [
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000
+          ],
+          "turnos": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "silo_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "cola_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2629,
+            1229,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sin_atender_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "robusto": {
+        "costo_bs": {
+          "flete": 14669031,
+          "tarifas": 0,
+          "silo": 0,
+          "turnos": 200000,
+          "penalidad": 0,
+          "total": 14869031
+        },
+        "sin_atender_t": 0,
+        "recibido_t": {
+          "planta": 212766,
+          "terceros": 0
+        },
+        "silo_t": {
+          "Cuatro Cañadas": 0,
+          "San Julián": 0,
+          "San Pedro": 0,
+          "Mineros": 0,
+          "Charagua": 0
+        },
+        "turnos": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          3.0,
+          6.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cola_max_t": 0,
+        "uso": {
+          "cosecha_t": [
+            962,
+            5163,
+            13287,
+            25072,
+            36423,
+            41629,
+            37599,
+            26946,
+            15379,
+            7008,
+            2553,
+            744
+          ],
+          "planta_t": [
+            962,
+            5163,
+            13287,
+            25072,
+            36423,
+            41629,
+            37599,
+            26946,
+            15379,
+            7008,
+            2553,
+            744
+          ],
+          "terceros_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "capacidad_planta_t": [
+            39000,
+            39000,
+            39000,
+            39000,
+            42000,
+            45000,
+            40000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000
+          ],
+          "turnos": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            3.0,
+            6.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "silo_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "cola_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sin_atender_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "perfecto": {
+        "costo_bs": {
+          "flete": 14669031,
+          "tarifas": 0,
+          "silo": 0,
+          "turnos": 0,
+          "penalidad": 0,
+          "total": 14669031
+        },
+        "sin_atender_t": 0,
+        "recibido_t": {
+          "planta": 212766,
+          "terceros": 0
+        },
+        "silo_t": {
+          "Cuatro Cañadas": 0,
+          "San Julián": 0,
+          "San Pedro": 0,
+          "Mineros": 0,
+          "Charagua": 0
+        },
+        "turnos": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cola_max_t": 2629,
+        "uso": {
+          "cosecha_t": [
+            962,
+            5163,
+            13287,
+            25072,
+            36423,
+            41629,
+            37599,
+            26946,
+            15379,
+            7008,
+            2553,
+            744
+          ],
+          "planta_t": [
+            962,
+            5163,
+            13287,
+            25072,
+            36423,
+            39000,
+            39000,
+            28175,
+            15379,
+            7008,
+            2553,
+            744
+          ],
+          "terceros_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "capacidad_planta_t": [
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000,
+            39000
+          ],
+          "turnos": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "silo_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "cola_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2629,
+            1229,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "sin_atender_t": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "esperado_bs": {
+    "habitual": 15573139,
+    "robusto": 14940443,
+    "perfecto": 14834052
+  },
+  "sin_atender_esperado_t": {
+    "habitual": 5685,
+    "robusto": 0,
+    "perfecto": 0
+  },
+  "valor_informacion_bs": 106392,
+  "ahorro_robusto_bs": 632695,
+  "por_escenario": {
+    "seco": {
+      "ahorro_robusto_bs": -200000,
+      "valor_informacion_bs": 200000
+    },
+    "normal": {
+      "ahorro_robusto_bs": 1412200,
+      "valor_informacion_bs": 36178
+    },
+    "lluvioso": {
+      "ahorro_robusto_bs": -200000,
+      "valor_informacion_bs": 200000
+    }
+  },
+  "historia": {
+    "campanas": 23,
+    "promedio_bs": {
+      "habitual": 15573139,
+      "robusto": 14940443,
+      "perfecto": 14834052
+    },
+    "sin_atender_promedio_t": {
+      "habitual": 5685,
+      "robusto": 0,
+      "perfecto": 0
+    },
+    "campanas_con_sin_atender": {
+      "habitual": [
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2009,
+        2010,
+        2011,
+        2013,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "robusto": [],
+      "perfecto": []
+    },
+    "filas": [
+      {
+        "campana": 2002,
+        "tercil": "lluvioso",
+        "acopio_t": 216845,
+        "costo_bs": {
+          "habitual": 14320818,
+          "robusto": 14520818,
+          "perfecto": 14320818
+        },
+        "sin_atender_t": {
+          "habitual": 0,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2003,
+        "tercil": "lluvioso",
+        "acopio_t": 233701,
+        "costo_bs": {
+          "habitual": 16409838,
+          "robusto": 16052926,
+          "perfecto": 15927181
+        },
+        "sin_atender_t": {
+          "habitual": 3713,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2004,
+        "tercil": "normal",
+        "acopio_t": 249202,
+        "costo_bs": {
+          "habitual": 18298848,
+          "robusto": 16752730,
+          "perfecto": 16673372
+        },
+        "sin_atender_t": {
+          "habitual": 12504,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2005,
+        "tercil": "lluvioso",
+        "acopio_t": 250505,
+        "costo_bs": {
+          "habitual": 18668048,
+          "robusto": 17066758,
+          "perfecto": 16969610
+        },
+        "sin_atender_t": {
+          "habitual": 13065,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2006,
+        "tercil": "lluvioso",
+        "acopio_t": 244247,
+        "costo_bs": {
+          "habitual": 17848053,
+          "robusto": 16617930,
+          "perfecto": 16608613
+        },
+        "sin_atender_t": {
+          "habitual": 9534,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2007,
+        "tercil": "lluvioso",
+        "acopio_t": 246609,
+        "costo_bs": {
+          "habitual": 18201940,
+          "robusto": 16816565,
+          "perfecto": 16789037
+        },
+        "sin_atender_t": {
+          "habitual": 10868,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2008,
+        "tercil": "lluvioso",
+        "acopio_t": 212766,
+        "costo_bs": {
+          "habitual": 14669031,
+          "robusto": 14869031,
+          "perfecto": 14669031
+        },
+        "sin_atender_t": {
+          "habitual": 0,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2009,
+        "tercil": "seco",
+        "acopio_t": 240216,
+        "costo_bs": {
+          "habitual": 16358117,
+          "robusto": 15351009,
+          "perfecto": 15311957
+        },
+        "sin_atender_t": {
+          "habitual": 8047,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2010,
+        "tercil": "lluvioso",
+        "acopio_t": 242340,
+        "costo_bs": {
+          "habitual": 16709905,
+          "robusto": 15517509,
+          "perfecto": 15503161
+        },
+        "sin_atender_t": {
+          "habitual": 9283,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2011,
+        "tercil": "normal",
+        "acopio_t": 244522,
+        "costo_bs": {
+          "habitual": 17143741,
+          "robusto": 15808338,
+          "perfecto": 15796922
+        },
+        "sin_atender_t": {
+          "habitual": 10360,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2012,
+        "tercil": "seco",
+        "acopio_t": 201239,
+        "costo_bs": {
+          "habitual": 13482798,
+          "robusto": 13682798,
+          "perfecto": 13482798
+        },
+        "sin_atender_t": {
+          "habitual": 0,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2013,
+        "tercil": "seco",
+        "acopio_t": 234592,
+        "costo_bs": {
+          "habitual": 15150232,
+          "robusto": 14569716,
+          "perfecto": 14473785
+        },
+        "sin_atender_t": {
+          "habitual": 5203,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2014,
+        "tercil": "seco",
+        "acopio_t": 204334,
+        "costo_bs": {
+          "habitual": 12668491,
+          "robusto": 12868491,
+          "perfecto": 12668491
+        },
+        "sin_atender_t": {
+          "habitual": 0,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2015,
+        "tercil": "seco",
+        "acopio_t": 217577,
+        "costo_bs": {
+          "habitual": 13593868,
+          "robusto": 13793868,
+          "perfecto": 13593868
+        },
+        "sin_atender_t": {
+          "habitual": 0,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2016,
+        "tercil": "seco",
+        "acopio_t": 186513,
+        "costo_bs": {
+          "habitual": 11484990,
+          "robusto": 11684990,
+          "perfecto": 11484990
+        },
+        "sin_atender_t": {
+          "habitual": 0,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2017,
+        "tercil": "seco",
+        "acopio_t": 184895,
+        "costo_bs": {
+          "habitual": 11907661,
+          "robusto": 12107661,
+          "perfecto": 11907661
+        },
+        "sin_atender_t": {
+          "habitual": 0,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2018,
+        "tercil": "seco",
+        "acopio_t": 207838,
+        "costo_bs": {
+          "habitual": 13156937,
+          "robusto": 13356937,
+          "perfecto": 13156937
+        },
+        "sin_atender_t": {
+          "habitual": 0,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2019,
+        "tercil": "normal",
+        "acopio_t": 240173,
+        "costo_bs": {
+          "habitual": 17006273,
+          "robusto": 16088774,
+          "perfecto": 16037774
+        },
+        "sin_atender_t": {
+          "habitual": 7450,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2020,
+        "tercil": "normal",
+        "acopio_t": 245751,
+        "costo_bs": {
+          "habitual": 17340410,
+          "robusto": 15941838,
+          "perfecto": 15910055
+        },
+        "sin_atender_t": {
+          "habitual": 11003,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2021,
+        "tercil": "normal",
+        "acopio_t": 246070,
+        "costo_bs": {
+          "habitual": 17428934,
+          "robusto": 16016734,
+          "perfecto": 15980556
+        },
+        "sin_atender_t": {
+          "habitual": 11141,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2022,
+        "tercil": "normal",
+        "acopio_t": 234705,
+        "costo_bs": {
+          "habitual": 14986157,
+          "robusto": 14343075,
+          "perfecto": 14255486
+        },
+        "sin_atender_t": {
+          "habitual": 5621,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2023,
+        "tercil": "lluvioso",
+        "acopio_t": 230566,
+        "costo_bs": {
+          "habitual": 14697004,
+          "robusto": 14439860,
+          "perfecto": 14300812
+        },
+        "sin_atender_t": {
+          "habitual": 3048,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      },
+      {
+        "campana": 2024,
+        "tercil": "normal",
+        "acopio_t": 243266,
+        "costo_bs": {
+          "habitual": 16650097,
+          "robusto": 15361842,
+          "perfecto": 15360276
+        },
+        "sin_atender_t": {
+          "habitual": 9922,
+          "robusto": 0,
+          "perfecto": 0
+        }
+      }
+    ]
+  },
+  "sensibilidad": [
+    {
+      "supuesto": "margen_bs_t",
+      "valor": 75,
+      "valor_caso": 150,
+      "silo_t": 0,
+      "turnos": 10,
+      "esperado_bs": {
+        "habitual": 15146743,
+        "robusto": 14940443,
+        "perfecto": 14834052
+      },
+      "sin_atender_esperado_t": {
+        "habitual": 5685,
+        "robusto": 0,
+        "perfecto": 0
+      },
+      "campanas_con_sin_atender": {
+        "habitual": 15,
+        "robusto": 0,
+        "perfecto": 0
+      }
+    },
+    {
+      "supuesto": "margen_bs_t",
+      "valor": 300,
+      "valor_caso": 150,
+      "silo_t": 0,
+      "turnos": 10,
+      "esperado_bs": {
+        "habitual": 16425931,
+        "robusto": 14940443,
+        "perfecto": 14834052
+      },
+      "sin_atender_esperado_t": {
+        "habitual": 5685,
+        "robusto": 0,
+        "perfecto": 0
+      },
+      "campanas_con_sin_atender": {
+        "habitual": 15,
+        "robusto": 0,
+        "perfecto": 0
+      }
+    },
+    {
+      "supuesto": "silo_bs_t",
+      "valor": 17.5,
+      "valor_caso": 35,
+      "silo_t": 9800,
+      "turnos": 0,
+      "esperado_bs": {
+        "habitual": 15573139,
+        "robusto": 14914914,
+        "perfecto": 14819839
+      },
+      "sin_atender_esperado_t": {
+        "habitual": 5685,
+        "robusto": 0,
+        "perfecto": 0
+      },
+      "campanas_con_sin_atender": {
+        "habitual": 15,
+        "robusto": 0,
+        "perfecto": 0
+      }
+    },
+    {
+      "supuesto": "turno_bs",
+      "valor": 40000,
+      "valor_caso": 20000,
+      "silo_t": 3800,
+      "turnos": 0,
+      "esperado_bs": {
+        "habitual": 15573139,
+        "robusto": 15021027,
+        "perfecto": 14919331
+      },
+      "sin_atender_esperado_t": {
+        "habitual": 5685,
+        "robusto": 0,
+        "perfecto": 0
+      },
+      "campanas_con_sin_atender": {
+        "habitual": 15,
+        "robusto": 0,
+        "perfecto": 0
+      }
+    },
+    {
+      "supuesto": "cupo_terceros_t_dia",
+      "valor": 0,
+      "valor_caso": 500,
+      "silo_t": 0,
+      "turnos": 12,
+      "esperado_bs": {
+        "habitual": 15573139,
+        "robusto": 14970576,
+        "perfecto": 14834052
+      },
+      "sin_atender_esperado_t": {
+        "habitual": 5685,
+        "robusto": 68,
+        "perfecto": 0
+      },
+      "campanas_con_sin_atender": {
+        "habitual": 15,
+        "robusto": 2,
+        "perfecto": 0
+      }
+    },
+    {
+      "supuesto": "cupo_terceros_t_dia",
+      "valor": 1000,
+      "valor_caso": 500,
+      "silo_t": 0,
+      "turnos": 10,
+      "esperado_bs": {
+        "habitual": 15573139,
+        "robusto": 14940443,
+        "perfecto": 14834052
+      },
+      "sin_atender_esperado_t": {
+        "habitual": 5685,
+        "robusto": 0,
+        "perfecto": 0
+      },
+      "campanas_con_sin_atender": {
+        "habitual": 15,
+        "robusto": 0,
+        "perfecto": 0
+      }
+    },
+    {
+      "supuesto": "dias_cola",
+      "valor": 0,
+      "valor_caso": 1,
+      "silo_t": 1200,
+      "turnos": 13,
+      "esperado_bs": {
+        "habitual": 16299396,
+        "robusto": 15093460,
+        "perfecto": 14956749
+      },
+      "sin_atender_esperado_t": {
+        "habitual": 10527,
+        "robusto": 0,
+        "perfecto": 0
+      },
+      "campanas_con_sin_atender": {
+        "habitual": 21,
+        "robusto": 0,
+        "perfecto": 0
+      }
+    },
+    {
+      "supuesto": "dias_cola",
+      "valor": 2,
+      "valor_caso": 1,
+      "silo_t": 0,
+      "turnos": 4,
+      "esperado_bs": {
+        "habitual": 14992154,
+        "robusto": 14814015,
+        "perfecto": 14756587
+      },
+      "sin_atender_esperado_t": {
+        "habitual": 1812,
+        "robusto": 0,
+        "perfecto": 0
+      },
+      "campanas_con_sin_atender": {
+        "habitual": 11,
+        "robusto": 0,
+        "perfecto": 0
+      }
+    }
+  ]
+}

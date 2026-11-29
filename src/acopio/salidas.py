@@ -9,8 +9,9 @@
 * ``resumen.json``: las cifras que citan el README y el reporte;
 * la red de acopio (``red.py``): ``red_planes.csv`` (plan × escenario: costo y sin atender),
   ``red_semanas.csv`` (uso de la capacidad semana a semana), ``red_zonas.csv`` (distancias, flete
-  y penalidad), ``red_campanas.csv`` (los planes en las 23 campañas), ``red_sensibilidad.csv``
-  (la decisión con otros supuestos) y ``red.json`` (todo junto).
+  y penalidad), ``red_campanas.csv`` (los planes en las 23 campañas), ``red_fuera.csv`` (cada
+  campaña decidida sin ella y operada con su cosecha simulada), ``red_sensibilidad.csv`` (la
+  decisión con otros supuestos) y ``red.json`` (todo junto).
 """
 
 from __future__ import annotations
@@ -198,6 +199,7 @@ def resumen_escenario(resultado: Resultado, e: Escenario) -> dict[str, Any]:
     return {
         "campana": e.campana,
         "lluvia_total_mm": round(resultado.lluvia_total(e.campana)),
+        "lluvia_media_mm": round(resultado.lluvia_total(e.campana) / len(resultado.zonas)),
         "lluvia_mm": {zona: round(mm) for zona, mm in e.lluvia_mm.items()},
         "rendimiento_t_ha": {zona: round(t, 2) for zona, t in e.rendimiento_t_ha.items()},
         "acopio_t": {zona: round(t) for zona, t in e.acopio_t.items()},
@@ -279,9 +281,9 @@ def resumen(resultado: Resultado) -> dict[str, Any]:
                 "n_parametros": v.modelo.n_parametros,
                 "parametros": {k: round(p, 4) for k, p in v.modelo.parametros().items()},
                 "mae_dentro_t_ha": round(v.mae_dentro, 3),
-                "r2_dentro": round(v.r2_dentro, 3),
+                "r2_dentro": round(v.r2_dentro, 4),
                 "mae_fuera_t_ha": round(v.mae_fuera, 3),
-                "r2_fuera": round(v.r2_fuera, 3),
+                "r2_fuera": round(v.r2_fuera, 4),
                 "error_estandar_t_ha": round(v.error_estandar, 3),
             }
             for nombre, v in resultado.validaciones.items()
@@ -317,17 +319,22 @@ def resumen(resultado: Resultado) -> dict[str, Any]:
         },
         "sensibilidad": {
             "acopio_t_segun_lluvia_pct": sens_lluvia,
+            "acopio_t_segun_lluvia_pct_regla": {
+                nombre: {f"{pct:g}": round(t) for pct, t in serie.items()}
+                for nombre, serie in resultado.acopio_regla.items()
+            },
             "dias_cola_segun_capacidad_t_dia": sens_capacidad,
         },
         "pagina": {
-            "modelo": "cuadratico",
-            "nota": "Lo que muestra la demo web con el JSON de export-web (modelo cuadrático).",
+            "modelo": "tramos",
+            "nota": "Lo que muestra la demo web con el JSON de export-web: calcula con "
+            "`modelo_tramos`, el modelo elegido.",
             "escenarios": {
-                nombre: cifras_pagina(web, campana) for nombre, campana in extremos.items()
-            },
-            "escenarios_tramos": {
                 nombre: cifras_pagina(web, campana, modelo="tramos")
                 for nombre, campana in extremos.items()
+            },
+            "escenarios_cuadratico": {
+                nombre: cifras_pagina(web, campana) for nombre, campana in extremos.items()
             },
         },
         "red": resumen_red(resultado.red_calculada, planta.primera_semana, detalle=False),
@@ -457,6 +464,33 @@ def escribir_red(resultado: Resultado, carpeta: Path) -> list[Path]:
         ],
     )
     escritos.append(archivo)
+    if r.fuera is not None:
+        archivo = carpeta / "red_fuera.csv"
+        _csv(
+            archivo,
+            [
+                "campana",
+                "acopio_t",
+                "pronosticado_sin_la_campana_t",
+                "silo_contratado_t",
+                "turnos_contratados",
+                *(f"costo_{p}_bs" for p in NOMBRES_PLAN),
+                *(f"sin_atender_{p}_t" for p in NOMBRES_PLAN),
+            ],
+            [
+                [
+                    f.campana,
+                    round(f.acopio_t),
+                    round(f.pronosticado_t),
+                    round(f.silo_t),
+                    round(f.turnos),
+                    *(round(f.costo[p]) for p in NOMBRES_PLAN),
+                    *(round(f.sin_atender[p]) for p in NOMBRES_PLAN),
+                ]
+                for f in r.fuera.filas
+            ],
+        )
+        escritos.append(archivo)
     archivo = carpeta / "red_sensibilidad.csv"
     _csv(
         archivo,

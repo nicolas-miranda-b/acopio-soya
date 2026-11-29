@@ -11,19 +11,24 @@ Tres planes para cada campaña, en las mismas unidades (t por semana, Bs por cam
 * **habitual** (``plan_habitual``): cada zona entrega todo en la planta propia más cercana, sin
   silo ni turnos; lo que no se recibe en la semana hace cola y lo que pasa de N días de cola queda
   sin atender. Es una simulación con ``cola.simular_cola``, no una optimización.
-* **perfecto** (``plan_perfecto``): el programa lineal semanal resuelto sabiendo cómo viene el año.
+* **perfecto** (``plan_perfecto``): el programa semanal resuelto sabiendo cómo viene el año.
 * **robusto** (``plan_robusto``): un programa en dos etapas. La primera fija el silo por zona y los
   turnos por semana antes de la cosecha; la segunda opera cada campaña con esas capacidades. Se
   minimiza el costo promedio de las 23 campañas históricas, cada una con el mismo peso
-  (aproximación por promedio muestral), y la primera etapa se redondea hacia arriba a bolsas y
-  turnos enteros antes de evaluarla.
+  (aproximación por promedio muestral).
+
+Lo que se contrata (bolsas de silo y turnos) es entero en los dos: la primera etapa se resuelve
+como programa entero mixto (``scipy.optimize.milp``, HiGHS, con brecha de optimalidad cero) y la
+segunda, con eso fijo, como programa lineal. Redondear hacia arriba la solución continua no es
+óptimo y, cuando el programa lineal tiene varios óptimos, depende de cuál encuentra el solver.
 
 Los escenarios seco, normal y lluvioso son tres de esas campañas: se muestran, no deciden. Los
 promedios (costo esperado, valor de la información, ahorro) son sobre las 23 campañas.
 
 Los tres pasan por ``costo`` y ``verificar``: la misma cuenta y las mismas restricciones. El
-habitual cumple las restricciones del programa lineal, así que el perfecto nunca cuesta más que
-él; y el robusto, que fija la primera etapa sin saber el año, nunca cuesta menos que el perfecto.
+habitual cumple las restricciones del programa (sin silo ni turnos, que son enteros), así que el
+perfecto nunca cuesta más que él; y el robusto, que fija la primera etapa sin saber el año, nunca
+cuesta menos que el perfecto.
 """
 
 from __future__ import annotations
@@ -36,7 +41,7 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
-from scipy.optimize import linprog
+from scipy.optimize import Bounds, LinearConstraint, linprog, milp
 from scipy.sparse import coo_matrix, csr_matrix, vstack
 
 from acopio.cola import simular_cola
@@ -49,11 +54,14 @@ Vector = npt.NDArray[np.float64]
 RADIO_TIERRA_KM = 6371.0
 #: Toneladas (o Bs) por debajo de las cuales una diferencia es redondeo del solver.
 TOLERANCIA_T = 1e-3
-#: El solver da fracciones y restos de 1e-8: al redondear hacia arriba se descuenta una milésima
-#: de turno o de bolsa, para que 2,0000001 sea 2 y no 3, y 3e-8 sea 0 y no un turno.
+#: El solver da fracciones y restos de 1e-8: al redondear hacia arriba (solo para comparar con la
+#: decisión entera) se descuenta una milésima de turno o de bolsa, para que 2,0000001 sea 2 y no 3.
 HOLGURA_REDONDEO = 1e-3
 #: Holgura (relativa y absoluta, en Bs) del costo al desempatar: la más chica que acepte HiGHS.
 HOLGURAS_DESEMPATE = (1e-11, 1e-9, 1e-7)
+#: Lo mismo para el programa entero, que trabaja con tolerancias más gruesas: 1e-9 del costo es
+#: un centavo y medio en una campaña de Bs 15 millones.
+HOLGURAS_ENTERAS = (1e-9, 1e-7)
 NOMBRES_PLAN = ("habitual", "robusto", "perfecto")
 
 
@@ -336,7 +344,7 @@ def plan_habitual(red: Red, cosecha: npt.NDArray[np.float64]) -> Plan:
 
 @dataclass(frozen=True)
 class Solucion:
-    """Lo que devuelve el programa lineal: un plan por escenario y la primera etapa común."""
+    """Lo que devuelve el programa: un plan por escenario y la primera etapa común."""
 
     planes: list[Plan]
     costo_esperado: float  # el objetivo: primera etapa + Σ peso × segunda etapa
@@ -385,18 +393,44 @@ class _Filas:
         return a, np.array(self.lado, dtype=np.float64)
 
 
-def resolver(
+Indices = npt.NDArray[np.intp]
+#: Por escenario: envío (zona × destino × semana), silo, cola y sin atender.
+Bloque = tuple[Indices, Indices, Indices, Indices]
+
+
+@dataclass(frozen=True)
+class _Programa:
+    """El programa armado: costos, restricciones, límites y dónde está cada variable."""
+
+    c: Vector
+    a_ub: Any
+    b_ub: Vector | None
+    a_eq: Any
+    b_eq: Vector | None
+    bajo: Vector
+    alto: Vector
+    i_bolsas: Indices  # bolsas de silo por zona (primera etapa)
+    i_turnos: Indices  # turnos por semana (primera etapa)
+    bloques: list[Bloque]
+    espera: Vector  # t·semana en cola y en silo, ponderadas: el criterio de desempate
+
+    @property
+    def limites(self) -> Vector:
+        return np.column_stack([self.bajo, self.alto])
+
+
+def _armar(
     red: Red,
     cosechas: Sequence[npt.NDArray[np.float64]],
     pesos: Sequence[float],
-    nombre: str,
-    fijo: tuple[Vector, Vector] | None = None,
-) -> Solucion:
-    """Programa lineal semanal en dos etapas (con un escenario de peso 1, el plan perfecto).
+    fijo: tuple[Vector, Vector] | None,
+) -> _Programa:
+    """Programa semanal en dos etapas; con ``fijo`` la primera etapa queda fija.
 
     Variables, por escenario k: envío x[k,z,d,s], silo s[k,z,s], cola w[k,d,s] y sin atender
-    u[k,z,s]; comunes a todos: silo contratado por zona y turnos por semana. Con ``fijo`` la
-    primera etapa queda fija (para evaluar una decisión ya tomada). Ver ``docs/metodo.md`` §10.
+    u[k,z,s]; comunes a todos: bolsas de silo contratadas por zona y turnos por semana. El silo
+    contratado se cuenta en bolsas para que la versión entera sea «bolsas enteras». Ver
+    ``docs/metodo.md`` §10.
     """
     if len(cosechas) != len(pesos) or not cosechas:
         raise ValueError("hace falta un peso por escenario")
@@ -405,28 +439,31 @@ def resolver(
     if any(h.shape != (nz, ns) for h in cosechas):
         raise ValueError("todas las cosechas tienen que ser zona × semana")
     var = _Variables()
-    i_silo, i_turnos = var.bloque(nz), var.bloque(ns)
-    bloques = [
+    i_bolsas, i_turnos = var.bloque(nz), var.bloque(ns)
+    bloques: list[Bloque] = [
         (var.bloque(nz, nd, ns), var.bloque(nz, ns), var.bloque(nd, ns), var.bloque(nz, ns))
         for _ in cosechas
     ]
     n = var.n
 
     c = np.zeros(n)
-    c[i_silo] = red.silo_bs_t
+    c[i_bolsas] = red.silo_bs_t * red.silo_bolsa_t
     c[i_turnos] = red.turno_bs
     unitario = red.flete_bs_t[:, :, None] + red.tarifa_bs_t[None, :, None]
     bajo, alto = np.zeros(n), np.full(n, np.inf)
-    alto[i_silo] = red.silo_tope_t
+    alto[i_bolsas] = red.silo_tope_t / red.silo_bolsa_t
     alto[i_turnos] = red.turnos_tope
     if fijo is not None:
-        bajo[i_silo] = alto[i_silo] = fijo[0]
+        bajo[i_bolsas] = alto[i_bolsas] = np.asarray(fijo[0]) / red.silo_bolsa_t
         bajo[i_turnos] = alto[i_turnos] = fijo[1]
 
     iguales, menores = _Filas(), _Filas()
+    espera = np.zeros(n)
     for (x, s, w, u), cosecha, peso in zip(bloques, cosechas, pesos, strict=True):
         c[x] = peso * np.broadcast_to(unitario, x.shape)
         c[u] = peso * np.broadcast_to(red.penalidad_bs_t[:, None], u.shape)
+        espera[s] = peso
+        espera[w] = peso
         alto[s[:, -1]] = 0.0  # el silo se vacía antes del cierre
         alto[w] = np.broadcast_to(red.tope_cola[:, None], w.shape)
         alto[w[:, -1]] = 0.0  # y la cola también
@@ -438,7 +475,8 @@ def resolver(
                     terminos.append((s[z, t - 1], -1))
                 terminos.append((u[z, t], 1))
                 iguales.agregar(terminos, float(cosecha[z, t]))
-                menores.agregar([(s[z, t], 1), (i_silo[z], -1)], 0.0)  # silo ≤ contratado
+                # silo ≤ bolsas contratadas × t por bolsa
+                menores.agregar([(s[z, t], 1), (i_bolsas[z], -red.silo_bolsa_t)], 0.0)
         for d in range(nd):
             for t in range(ns):
                 anterior = [(w[d, t - 1], 1.0)] if t > 0 else []
@@ -449,28 +487,150 @@ def resolver(
 
     a_eq, b_eq = iguales.matriz(n)
     a_ub, b_ub = menores.matriz(n)
-    limites = np.column_stack([bajo, alto])
-    primera = _resolver_lp(c, a_ub, b_ub, a_eq, b_eq, limites)
-    # Desempate: entre los planes de costo mínimo, el que menos tiempo tiene grano esperando
-    # (t·semana en cola y en silo). Sin esto la cola, que no cuesta, podría alargarse sin motivo,
-    # y el solver elegiría cualquiera de los óptimos.
-    espera = np.zeros(n)
-    for (_x, s, w, _u), peso in zip(bloques, pesos, strict=True):
-        espera[s] = peso
-        espera[w] = peso
-    a_ub2 = c[None, :] if a_ub is None else vstack([a_ub, csr_matrix(c[None, :])]).tocsr()
+    return _Programa(c, a_ub, b_ub, a_eq, b_eq, bajo, alto, i_bolsas, i_turnos, bloques, espera)
+
+
+@dataclass(frozen=True)
+class Contrato:
+    """La primera etapa entera y su costo esperado (el óptimo del programa entero)."""
+
+    silo: Vector  # t de silo bolsa por zona, en bolsas enteras
+    turnos: Vector  # turnos enteros por semana
+    costo_esperado: float
+
+
+def _milp(prog: _Programa, objetivo: Vector, extra: list[LinearConstraint]) -> Any:
+    """``milp`` con bolsas y turnos enteros, hasta probar el óptimo (``mip_rel_gap = 0``)."""
+    enteras = np.zeros(prog.c.shape[0], dtype=np.uint8)
+    enteras[prog.i_bolsas] = 1
+    enteras[prog.i_turnos] = 1
+    restricciones = [LinearConstraint(prog.a_ub, -np.inf, prog.b_ub), *extra]
+    if prog.a_eq is not None:
+        restricciones.append(LinearConstraint(prog.a_eq, prog.b_eq, prog.b_eq))
+    return milp(
+        objetivo,
+        integrality=enteras,
+        bounds=Bounds(prog.bajo, prog.alto),
+        constraints=restricciones,
+        options={"mip_rel_gap": 0.0},
+    )
+
+
+def contratar(
+    red: Red,
+    cosechas: Sequence[npt.NDArray[np.float64]],
+    pesos: Sequence[float],
+    *,
+    total_turnos: int | None = None,
+) -> Contrato:
+    """La primera etapa entera: silo en bolsas enteras (t) y turnos enteros por semana.
+
+    Es el programa en dos etapas con bolsas y turnos enteros, resuelto con ``milp`` (HiGHS) hasta
+    probar el óptimo: ni redondeo ni una solución «casi óptima» que pueda cambiar de una
+    plataforma a otra. Suele haber varias primeras etapas con el mismo costo, así que se desempata
+    en orden (cada criterio entre los empatados en el anterior):
+
+    1. el costo esperado;
+    2. las t·semana que el grano espera en cola y en silo, el mismo desempate de la segunda etapa
+       (``resolver``): un turno en una semana o en la siguiente puede costar lo mismo si la cola
+       pasa el grano de una a otra, pero no hace esperar lo mismo;
+    3. el orden de la lista: bolsas en las primeras zonas y turnos en las primeras semanas. Una
+       bolsa en una zona o en otra puede costar lo mismo y guardar lo mismo (el grano paga su
+       flete igual, la semana que salga); sin este paso, cada plataforma elegía una zona.
+
+    ``total_turnos`` obliga a reservar exactamente esa cantidad de turnos en la campaña (para
+    medir cuánto vale un turno más o uno menos).
+    """
+    prog = _armar(red, cosechas, pesos, None)
+    fijas = []
+    if total_turnos is not None:
+        suma = np.zeros((1, prog.c.shape[0]))
+        suma[0, prog.i_turnos] = 1.0
+        fijas.append(LinearConstraint(csr_matrix(suma), total_turnos, total_turnos))
+    primera = _milp(prog, prog.c, fijas)
+    if primera.status != 0:
+        raise RuntimeError(f"el programa entero no se resolvió: {primera.message}")
+    orden = np.zeros_like(prog.c)
+    orden[prog.i_bolsas] = np.arange(1, prog.i_bolsas.size + 1)
+    orden[prog.i_turnos] = prog.i_bolsas.size + np.arange(1, prog.i_turnos.size + 1)
     resultado = primera
-    for holgura in HOLGURAS_DESEMPATE:  # la más justa que el solver acepte
-        tope = float(primera.fun) + abs(float(primera.fun)) * holgura + holgura
-        b_ub2 = np.array([tope]) if b_ub is None else np.append(b_ub, tope)
-        segunda = linprog(
-            espera, A_ub=a_ub2, b_ub=b_ub2, A_eq=a_eq, b_eq=b_eq, bounds=limites, method="highs"
-        )
-        if segunda.status == 0:
-            resultado = segunda
+    anterior, valor = prog.c, float(primera.fun)
+    for objetivo in (prog.espera, orden):
+        siguiente = None
+        for holgura in HOLGURAS_ENTERAS:  # la más justa que el solver acepte
+            tope = valor + abs(valor) * holgura + holgura
+            cota = LinearConstraint(csr_matrix(anterior[None, :]), -np.inf, tope)
+            prueba = _milp(prog, objetivo, [*fijas, cota])
+            if prueba.status == 0:
+                siguiente = prueba
+                fijas.append(cota)
+                break
+        if siguiente is None:  # el solver no acepta ni la holgura más ancha: queda el anterior
             break
+        resultado = siguiente
+        anterior, valor = objetivo, float(siguiente.fun)
+    x = np.asarray(resultado.x, dtype=np.float64)
+    silo = np.round(x[prog.i_bolsas]) * red.silo_bolsa_t
+    turnos = np.round(x[prog.i_turnos])
+    return Contrato(
+        np.asarray(silo, dtype=np.float64),
+        np.asarray(turnos, dtype=np.float64),
+        float(primera.fun),
+    )
+
+
+def resolver(
+    red: Red,
+    cosechas: Sequence[npt.NDArray[np.float64]],
+    pesos: Sequence[float],
+    nombre: str,
+    fijo: tuple[Vector, Vector] | None = None,
+    *,
+    enteros: bool = False,
+    desempatar: bool = True,
+) -> Solucion:
+    """Programa semanal en dos etapas (con un escenario de peso 1, el plan perfecto).
+
+    * ``enteros``: la primera etapa en bolsas y turnos enteros (``contratar``); después se
+      resuelve la segunda etapa con eso fijo.
+    * ``fijo``: la primera etapa ya decidida (silo en t, turnos), para evaluarla.
+    * Sin ninguno de los dos, el programa lineal con fracciones de bolsa y de turno.
+
+    ``desempatar=False`` se salta el desempate cuando solo importa el costo.
+    """
+    if enteros and fijo is None:
+        contrato = contratar(red, cosechas, pesos)
+        fijo = (contrato.silo, contrato.turnos)
+    prog = _armar(red, cosechas, pesos, fijo)
+    primera = _resolver_lp(prog.c, prog.a_ub, prog.b_ub, prog.a_eq, prog.b_eq, prog.limites)
+    resultado = primera
+    if desempatar:
+        # Entre los planes de costo mínimo, el que menos tiempo tiene grano esperando (t·semana
+        # en cola y en silo). Sin esto la cola, que no cuesta, podría alargarse sin motivo, y el
+        # solver elegiría cualquiera de los óptimos.
+        fila = csr_matrix(prog.c[None, :])
+        a_ub2 = fila if prog.a_ub is None else vstack([prog.a_ub, fila]).tocsr()
+        for holgura in HOLGURAS_DESEMPATE:  # la más justa que el solver acepte
+            tope = float(primera.fun) + abs(float(primera.fun)) * holgura + holgura
+            b_ub2 = np.array([tope]) if prog.b_ub is None else np.append(prog.b_ub, tope)
+            segunda = linprog(
+                prog.espera,
+                A_ub=a_ub2,
+                b_ub=b_ub2,
+                A_eq=prog.a_eq,
+                b_eq=prog.b_eq,
+                bounds=prog.limites,
+                method="highs",
+            )
+            if segunda.status == 0:
+                resultado = segunda
+                break
     sol = np.maximum(np.asarray(resultado.x, dtype=np.float64), 0.0)  # restos de −1e-12
-    silo, turnos = sol[i_silo], sol[i_turnos]
+    if fijo is None:
+        silo, turnos = sol[prog.i_bolsas] * red.silo_bolsa_t, sol[prog.i_turnos]
+    else:  # lo fijado, sin los restos del solver
+        silo = np.asarray(fijo[0], dtype=np.float64)
+        turnos = np.asarray(fijo[1], dtype=np.float64)
     planes = [
         Plan(
             nombre=nombre,
@@ -482,9 +642,9 @@ def resolver(
             silo_contratado=silo.copy(),
             turnos=turnos.copy(),
         )
-        for (x, s, w, u), cosecha in zip(bloques, cosechas, strict=True)
+        for (x, s, w, u), cosecha in zip(prog.bloques, cosechas, strict=True)
     ]
-    return Solucion(planes, float(c @ sol), silo, turnos)
+    return Solucion(planes, float(prog.c @ sol), silo.copy(), turnos.copy())
 
 
 def _resolver_lp(
@@ -500,12 +660,16 @@ def _resolver_lp(
 
 
 def plan_perfecto(red: Red, cosecha: npt.NDArray[np.float64]) -> Plan:
-    """El programa lineal de una campaña conocida: silo y turnos elegidos sabiendo el año."""
-    return resolver(red, [cosecha], [1.0], "perfecto").planes[0]
+    """Una campaña conocida: bolsas y turnos enteros elegidos sabiendo el año."""
+    return resolver(red, [cosecha], [1.0], "perfecto", enteros=True).planes[0]
 
 
 def redondear(red: Red, silo: Vector, turnos: Vector) -> tuple[Vector, Vector]:
-    """Primera etapa contratable: silo en bolsas enteras y turnos enteros, siempre hacia arriba."""
+    """Silo en bolsas enteras y turnos enteros, siempre hacia arriba.
+
+    No decide nada: es la regla de antes (redondear la solución continua), que se informa para
+    compararla con la decisión entera.
+    """
     bolsas = np.ceil(silo / red.silo_bolsa_t - HOLGURA_REDONDEO)
     silo_r = np.minimum(np.maximum(bolsas, 0) * red.silo_bolsa_t, red.silo_tope_t)
     turnos_r = np.minimum(np.maximum(np.ceil(turnos - HOLGURA_REDONDEO), 0), red.turnos_tope)
@@ -517,12 +681,23 @@ def operar(red: Red, cosecha: npt.NDArray[np.float64], silo: Vector, turnos: Vec
     return resolver(red, [cosecha], [1.0], "robusto", fijo=(silo, turnos)).planes[0]
 
 
+def costo_medio(
+    red: Red, cosechas: Sequence[npt.NDArray[np.float64]], silo: Vector, turnos: Vector
+) -> float:
+    """Costo promedio de las campañas (peso igual) con el silo y los turnos dados."""
+    peso = 1 / len(cosechas)
+    sol = resolver(
+        red, cosechas, [peso] * len(cosechas), "robusto", (silo, turnos), desempatar=False
+    )
+    return sol.costo_esperado
+
+
 @dataclass(frozen=True)
 class Robusto:
     """La decisión antes de la cosecha y cómo opera en cada escenario."""
 
-    continuo: Solucion  # el programa en dos etapas, con fracciones de bolsa y de turno
-    silo: Vector  # lo que se contrata: bolsas enteras, por zona
+    continuo: Solucion  # el programa lineal en dos etapas, con fracciones de bolsa y de turno
+    silo: Vector  # lo que se contrata: bolsas enteras, por zona (t)
     turnos: Vector  # turnos enteros por semana
     planes: dict[str, Plan]  # la operación de cada escenario con lo contratado
     costo_esperado: float  # Σ peso × costo del escenario, con lo contratado
@@ -533,19 +708,18 @@ def plan_robusto(
     cosechas: Mapping[str, npt.NDArray[np.float64]],
     pesos: Mapping[str, float],
 ) -> Robusto:
-    """Silo por zona y turnos por semana que minimizan el costo esperado de los escenarios.
+    """Bolsas por zona y turnos por semana, enteros, que minimizan el costo esperado.
 
-    En el caso, los escenarios son las 23 campañas con el mismo peso (``decidir``).
+    En el caso, los escenarios son las 23 campañas con el mismo peso (``decidir``). La solución
+    continua (``continuo``) se guarda para mostrar qué pedía el programa lineal.
     """
     nombres = list(cosechas)
-    continuo = resolver(red, [cosechas[n] for n in nombres], [pesos[n] for n in nombres], "robusto")
-    silo, turnos = redondear(red, continuo.silo, continuo.turnos)
-    fijo = resolver(
-        red, [cosechas[n] for n in nombres], [pesos[n] for n in nombres], "robusto", (silo, turnos)
-    )
-    planes = dict(zip(nombres, fijo.planes, strict=True))
+    lista, w = [cosechas[n] for n in nombres], [pesos[n] for n in nombres]
+    continuo = resolver(red, lista, w, "robusto")
+    entero = resolver(red, lista, w, "robusto", enteros=True)
+    planes = dict(zip(nombres, entero.planes, strict=True))
     esperado = sum(pesos[n] * costo(planes[n], red).total for n in nombres)
-    return Robusto(continuo, silo, turnos, planes, float(esperado))
+    return Robusto(continuo, entero.silo, entero.turnos, planes, float(esperado))
 
 
 def tercil_de(lluvia_total: Mapping[int, float]) -> dict[int, str]:
@@ -609,6 +783,51 @@ class Variante:
 
 
 @dataclass(frozen=True)
+class Explicacion:
+    """Por qué esa cantidad de turnos: el mejor plan con uno menos y con uno más, y el redondeo.
+
+    Costos medios por campaña sobre las mismas campañas de la decisión (Bs).
+    """
+
+    costo_menos: float | None  # el mejor plan entero con un turno menos (None si no hay turnos)
+    costo_mas: float | None  # con un turno más (None si ya están todos los posibles)
+    campanas_que_usan: int  # campañas en que la planta recibe algo con los turnos reservados
+    arriba_silo: Vector = field(repr=False)  # la solución continua redondeada hacia arriba
+    arriba_turnos: Vector = field(repr=False)
+    costo_arriba: float = 0.0  # su costo medio
+
+
+@dataclass(frozen=True)
+class FilaFuera:
+    """Una campaña decidida sin ella y operada con lo que de verdad cosechó."""
+
+    campana: int
+    acopio_t: float  # lo que llegó: la cosecha simulada de la campaña (con su ruido)
+    pronosticado_t: float  # lo que daba el modelo ajustado sin la campaña
+    silo_t: float  # lo que se habría contratado decidiendo con las demás campañas
+    turnos: float
+    costo: dict[str, float]  # plan -> Bs, con la cosecha de la campaña
+    sin_atender: dict[str, float]  # plan -> t
+
+
+@dataclass(frozen=True)
+class PruebaFuera:
+    """La decisión probada fuera de muestra: una fila por campaña dejada fuera."""
+
+    filas: list[FilaFuera]
+
+    def promedio(self, plan: str) -> float:
+        return float(np.mean([f.costo[plan] for f in self.filas]))
+
+    def sin_atender_promedio(self, plan: str) -> float:
+        return float(np.mean([f.sin_atender[plan] for f in self.filas]))
+
+    def cortas(self, plan: str) -> list[int]:
+        """Campañas en que el plan deja soya sin atender."""
+        return [f.campana for f in self.filas if f.sin_atender[plan] > TOLERANCIA_T]
+
+
+@dataclass(frozen=True)
 class ResultadoRed:
     """La decisión (sobre todas las campañas), sus planes y los tres escenarios que se muestran."""
 
@@ -623,6 +842,9 @@ class ResultadoRed:
     robusto: Robusto = field(repr=False)  # decidido sobre todas las campañas, peso igual
     historia: list[FilaCampana] = field(default_factory=list, repr=False)
     variantes: list[Variante] = field(default_factory=list, repr=False)
+    explicacion: Explicacion | None = field(default=None, repr=False)
+    #: La decisión rehecha sin cada campaña (``prueba_fuera.py``); la agrega ``pipeline``.
+    fuera: PruebaFuera | None = field(default=None, repr=False)
 
     def costo(self, plan: str, escenario: str) -> Costo:
         return costo(self.planes[plan][escenario], self.red)
@@ -710,6 +932,37 @@ def variante(
     )
 
 
+def explicar(red: Red, cosechas: Mapping[str, Vector], robusto: Robusto) -> Explicacion:
+    """El mejor plan con un turno menos y con uno más, y el costo de redondear hacia arriba."""
+    lista = list(cosechas.values())
+    pesos = [1 / len(lista)] * len(lista)
+    total = round(float(robusto.turnos.sum()))
+    maximo = round(red.turnos_tope * robusto.turnos.shape[0])
+    menos = (
+        contratar(red, lista, pesos, total_turnos=total - 1).costo_esperado if total > 0 else None
+    )
+    mas = (
+        contratar(red, lista, pesos, total_turnos=total + 1).costo_esperado
+        if total < maximo
+        else None
+    )
+    planta = red.capacidad_semana[red.turnos_en]
+    usan = sum(
+        1
+        for p in robusto.planes.values()
+        if (p.recibido[red.turnos_en] > planta + TOLERANCIA_T).any()
+    )
+    silo_r, turnos_r = redondear(red, robusto.continuo.silo, robusto.continuo.turnos)
+    return Explicacion(
+        costo_menos=menos,
+        costo_mas=mas,
+        campanas_que_usan=usan,
+        arriba_silo=silo_r,
+        arriba_turnos=turnos_r,
+        costo_arriba=costo_medio(red, lista, silo_r, turnos_r),
+    )
+
+
 def calcular_red(
     *,
     zonas: Sequence[Zona],
@@ -780,6 +1033,7 @@ def calcular_red(
         )
         for campo, factor in (VARIANTES if con_variantes else ())
     ]
+    explicacion = explicar(red, cosechas, robusto) if con_variantes else None
     return ResultadoRed(
         red=red,
         supuestos=supuestos,
@@ -791,6 +1045,7 @@ def calcular_red(
         robusto=robusto,
         historia=historia,
         variantes=variantes,
+        explicacion=explicacion,
     )
 
 
@@ -912,6 +1167,7 @@ def resumen_red(r: ResultadoRed, inicio: date, *, detalle: bool) -> dict[str, An
             },
             "n_campanas": n_hist,
             "campanas_con_sin_atender": {p: len(c) for p, c in fallas.items()},
+            "explicacion": _explicacion_dict(r),
         },
         "planes": {
             n: {
@@ -959,6 +1215,8 @@ def resumen_red(r: ResultadoRed, inicio: date, *, detalle: bool) -> dict[str, An
             for v in r.variantes
         ],
     }
+    if r.fuera is not None:
+        datos["fuera_de_muestra"] = _fuera_dict(r.fuera, detalle=detalle)
     if detalle:
         datos["historia"]["filas"] = [
             {
@@ -969,6 +1227,66 @@ def resumen_red(r: ResultadoRed, inicio: date, *, detalle: bool) -> dict[str, An
                 "sin_atender_t": {p: _entero(t) for p, t in f.sin_atender.items()},
             }
             for f in r.historia
+        ]
+    return datos
+
+
+def _explicacion_dict(r: ResultadoRed) -> dict[str, Any] | None:
+    """Uno menos, uno más y el redondeo hacia arriba, en Bs por campaña."""
+    e = r.explicacion
+    if e is None:
+        return None
+    base = r.robusto.costo_esperado
+    return {
+        "costo_bs": _entero(base),
+        "costo_un_turno_menos_bs": None if e.costo_menos is None else _entero(e.costo_menos),
+        "costo_un_turno_mas_bs": None if e.costo_mas is None else _entero(e.costo_mas),
+        "campanas_que_usan_turnos": e.campanas_que_usan,
+        "redondeo_hacia_arriba": {
+            "turnos": [int(t) for t in e.arriba_turnos],
+            "turnos_total": int(e.arriba_turnos.sum()),
+            "silo_total_t": _entero(float(e.arriba_silo.sum())),
+            "costo_bs": _entero(e.costo_arriba),
+            "costo_extra_bs": _entero(e.costo_arriba - base),
+        },
+    }
+
+
+def _fuera_dict(fuera: PruebaFuera, *, detalle: bool) -> dict[str, Any]:
+    """La decisión rehecha sin cada campaña: promedios, campañas cortas y lo contratado."""
+    esperado = {p: fuera.promedio(p) for p in NOMBRES_PLAN}
+    cortas = {p: fuera.cortas(p) for p in NOMBRES_PLAN}
+    turnos = [f.turnos for f in fuera.filas]
+    silo = [f.silo_t for f in fuera.filas]
+    datos: dict[str, Any] = {
+        "criterio": "cada campaña decidida sin ella (modelo de rendimiento y decisión rehechos "
+        "con las demás) y operada con su cosecha simulada, no con la pronosticada",
+        "n_campanas": len(fuera.filas),
+        "esperado_bs": {p: _entero(v) for p, v in esperado.items()},
+        "sin_atender_esperado_t": {p: _entero(fuera.sin_atender_promedio(p)) for p in NOMBRES_PLAN},
+        "campanas_con_sin_atender": cortas,
+        "no_alcanza": {
+            str(f.campana): _entero(f.sin_atender["robusto"])
+            for f in fuera.filas
+            if f.campana in cortas["robusto"]
+        },
+        "ahorro_robusto_bs": _entero(esperado["habitual"] - esperado["robusto"]),
+        "valor_informacion_bs": _entero(esperado["robusto"] - esperado["perfecto"]),
+        "turnos": {"min": round(min(turnos)), "max": round(max(turnos))},
+        "silo_t": {"min": _entero(min(silo)), "max": _entero(max(silo))},
+    }
+    if detalle:
+        datos["filas"] = [
+            {
+                "campana": f.campana,
+                "acopio_t": _entero(f.acopio_t),
+                "pronosticado_t": _entero(f.pronosticado_t),
+                "silo_t": _entero(f.silo_t),
+                "turnos": round(f.turnos),
+                "costo_bs": {p: _entero(c) for p, c in f.costo.items()},
+                "sin_atender_t": {p: _entero(s) for p, s in f.sin_atender.items()},
+            }
+            for f in fuera.filas
         ]
     return datos
 

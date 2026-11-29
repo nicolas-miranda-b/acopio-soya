@@ -83,8 +83,8 @@ def tabla_escenarios(r: dict[str, Any]) -> str:
     nombres = list(esc)
     filas = [
         [
-            "Lluvia nov-mar (suma de las 5 zonas)",
-            *(f"{num(esc[n]['lluvia_total_mm'])} mm" for n in nombres),
+            "Lluvia nov-mar (media de las 5 zonas)",
+            *(f"{num(esc[n]['lluvia_media_mm'])} mm" for n in nombres),
         ],
         ["Soya que llega a la planta", *(miles_t(esc[n]["acopio_total_t"]) for n in nombres)],
         ["Semana pico (desde el lunes)", *(fecha(esc[n]["semana_pico"]) for n in nombres)],
@@ -164,7 +164,7 @@ def tabla_capacidades(
 
 def tabla_pagina(r: dict[str, Any]) -> str:
     pag = r["pagina"]["escenarios"]
-    tramos = r["pagina"].get("escenarios_tramos", {})
+    cuadratico = r["pagina"].get("escenarios_cuadratico", {})
     esc = r["escenarios"]
     filas = []
     for n in pag:
@@ -174,8 +174,10 @@ def tabla_pagina(r: dict[str, Any]) -> str:
             f"{pag[n]['semanas_sobre_capacidad']} / {esc[n]['semanas_sobre_capacidad']}",
             f"{num(pag[n]['dias_cola'], 1)} / {num(esc[n]['dias_cola'], 1)}",
         ]
-        if tramos:
-            fila.append(f"{miles_t(tramos[n]['acopio_t'])} · {num(tramos[n]['dias_cola'], 1)} días")
+        if cuadratico:
+            fila.append(
+                f"{miles_t(cuadratico[n]['acopio_t'])} · {num(cuadratico[n]['dias_cola'], 1)} días"
+            )
         filas.append(fila)
     encabezado = [
         "Escenario",
@@ -183,9 +185,48 @@ def tabla_pagina(r: dict[str, Any]) -> str:
         "Semanas sobre (página / repo)",
         "Días de cola (página / repo)",
     ]
-    if tramos:
-        encabezado.append("Página con `modelo_tramos` (acopio · cola)")
+    if cuadratico:
+        encabezado.append("Sin `modelo_tramos`, con el cuadrático (acopio · cola)")
     return _tabla(encabezado, filas)
+
+
+def frase_pagina(r: dict[str, Any]) -> str:
+    """Con qué calcula la demo web y cuánto se aparta del repo."""
+    pag = r["pagina"]["escenarios"]
+    esc = r["escenarios"]
+    diferencia = max(
+        abs(pag[n]["acopio_t"] - esc[n]["acopio_total_t"]) / esc[n]["acopio_total_t"] for n in pag
+    )
+    igual = (
+        "da las mismas cifras que el repo, salvo redondeo: la página toma la lluvia en mm enteros "
+        f"y el acopio se aparta en menos de {num(0.1, 1)} %"
+        if diferencia < 0.001
+        else f"da un acopio hasta {num(diferencia * 100, 1)} % distinto del repo"
+    )
+    return (
+        f"**La demo web** calcula con la clave `modelo_tramos`, el modelo elegido, y {igual}. La "
+        "clave `modelo` (cuadrático) sigue en el JSON para una página que no traiga la nueva:"
+    )
+
+
+def frase_lluvia(r: dict[str, Any]) -> str:
+    """Si más lluvia baja el acopio solo por el modelo estimado, decirlo junto a la tabla."""
+    sens = r["sensibilidad"]["acopio_t_segun_lluvia_pct"]
+    regla = r["sensibilidad"].get("acopio_t_segun_lluvia_pct_regla", {})
+    rs = r["respuesta_simulada_contra_estimada"]
+    for n in sens:
+        for paso in ("20", "40"):
+            if n in regla and sens[n][paso] < sens[n]["0"] and regla[n][paso] >= regla[n]["0"]:
+                return (
+                    f"En el {TITULOS[n].lower()}, {pct(float(paso))} de lluvia baja el acopio de "
+                    f"{miles_t(sens[n]['0'])} a {miles_t(sens[n][paso])}; con la regla con que se "
+                    f"simuló, sube de {miles_t(regla[n]['0'])} a {miles_t(regla[n][paso])}. La "
+                    "baja la pone el modelo, no la lluvia: el quiebre húmedo estimado queda en "
+                    f"{num(rs['quiebre_humedo_mm'][1])} mm, contra "
+                    f"{num(rs['quiebre_humedo_mm'][0])} de la regla, porque con pocas campañas "
+                    "muy lluviosas el exceso de agua queda mal medido (Validación)."
+                )
+    return ""
 
 
 def tabla_respuesta(r: dict[str, Any]) -> str:
@@ -205,7 +246,7 @@ def tabla_respuesta(r: dict[str, Any]) -> str:
             num(rs["pendiente_humeda_t_ha_cada_100_mm"][1], 2),
         ],
     ]
-    return _tabla(["", "Con que se simuló", "Estimado por tramos"], filas)
+    return _tabla(["", "Con qué se simuló", "Estimado por tramos"], filas)
 
 
 def frase_peor(r: dict[str, Any], peor: str) -> str:
@@ -229,8 +270,9 @@ def frase_respuesta(r: dict[str, Any]) -> str:
     )
     if error_seco <= 30 < error_humedo:
         return (
-            f"{inicio} El método encuentra el quiebre seco (a {num(error_seco)} mm); el húmedo, "
-            f"con una caída suave y pocas campañas muy lluviosas, queda a {num(error_humedo)} mm:"
+            f"{inicio} El método encuentra el quiebre seco a {num(error_seco)} mm del verdadero; "
+            "el húmedo, con una caída suave y pocas campañas muy lluviosas, queda a "
+            f"{num(error_humedo)} mm:"
         )
     return (
         f"{inicio} Los quiebres quedan a {num(error_seco)} mm (seco) y {num(error_humedo)} mm "
@@ -304,7 +346,7 @@ def _metodo(r: dict[str, Any]) -> list[str]:
         "lluvia nov-mar ──► rendimiento ──► acopio por zona ──► llegada semanal ──► red: dónde se "
         "recibe cada semana",
         " (NASA POWER)     (modelo validado)  (ha simuladas)     (curva por zona)    (programa "
-        "lineal, HiGHS)",
+        "entero mixto, HiGHS)",
         "```",
         "",
         f"1. **Lluvia de campaña**: noviembre a marzo, {r['datos']['n_campanas']} campañas "
@@ -313,17 +355,22 @@ def _metodo(r: dict[str, Any]) -> list[str]:
         f"fuera; se elige el más simple a menos de un error estándar del mejor ({elegido}).",
         "3. **Llegada**: hectáreas × rendimiento × participación, repartido en una curva de 12 "
         "semanas por zona.",
-        "4. **Escenarios para mostrar**: la campaña más seca, la mediana y la más lluviosa por "
-        "lluvia total. Las tablas y figuras los usan; la decisión no.",
+        "4. **Escenarios para mostrar**: la campaña más seca, la mediana y la más lluviosa por la "
+        "lluvia media de las cinco zonas. Las tablas y figuras los usan; la decisión no.",
         f"5. **Plan habitual**: todo a la planta propia; lo que pasa de {num(sup['dias_cola'])} "
         "día de cola se va a la competencia. Es una simulación, no se optimiza.",
-        "6. **Plan perfecto**: un programa lineal semanal (`scipy.optimize.linprog`, HiGHS) que "
-        "decide cuánto manda cada zona a cada destino, cuánto guarda en silo bolsa, cuántos turnos "
-        "extra se trabajan y cuánto queda sin atender, sabiendo el año.",
+        "6. **Plan perfecto**: un programa semanal que decide cuánto manda cada zona a cada "
+        "destino, cuánto guarda en silo bolsa, cuántas bolsas y turnos extra contrata (enteros) y "
+        "cuánto queda sin atender, sabiendo el año. Lo que se contrata se resuelve como programa "
+        "entero mixto (`scipy.optimize.milp`, HiGHS) y la operación, con eso fijo, como programa "
+        "lineal (`scipy.optimize.linprog`).",
         f"7. **Plan robusto**: el mismo programa en dos etapas sobre las {n_campanas} campañas, "
         f"cada una con peso 1/{n_campanas} (promedio muestral). Primero, el silo por zona y los "
         "turnos por semana, sin saber el año; después, la mejor operación de cada campaña con "
-        "eso. La primera etapa se redondea a bolsas y turnos enteros. " + rr.frase_pesos(r),
+        "eso. Bolsas y turnos son enteros y el programa se resuelve hasta probar el óptimo; "
+        "si dos contratos cuestan lo mismo, se elige el que menos grano deja esperando y, si aún "
+        "empatan, el que pone bolsas y turnos en las primeras zonas y semanas de la lista. "
+        + rr.frase_pesos(r),
         "",
         "El costo esperado, el valor de la información y el ahorro del robusto son promedios "
         f"sobre las {n_campanas} campañas, así que no dependen de qué campaña "
@@ -376,7 +423,7 @@ def _linea_base(r: dict[str, Any]) -> list[str]:
         f"{num(caps['normal'][tolerada])} t/día** de recepción; para que no haya cola, "
         f"{num(caps['normal']['0'])} t/día.",
         "",
-        "**Escenarios** (campañas reales elegidas por la lluvia total de las cinco zonas):",
+        "**Escenarios** (campañas reales elegidas por la lluvia media de las cinco zonas):",
         "",
         tabla_escenarios(r),
         "",
@@ -415,22 +462,42 @@ def _validacion(r: dict[str, Any]) -> list[str]:
         rr.tabla_historia(r),
         "",
         f"El robusto se decide con las mismas {hist['campanas']} campañas con que se evalúa: "
-        "es su desempeño dentro de muestra, no un pronóstico de una campaña nueva. Una campaña "
-        "con más soya que todas las de la historia podría quedar corta.",
+        "es su desempeño dentro de muestra, no un pronóstico de una campaña nueva.",
         "",
-        "**El programa lineal.** Los tres planes pasan por la misma cuenta de costo y las mismas "
+        *_fuera(r),
+        "**Los programas.** Los tres planes pasan por la misma cuenta de costo y las mismas "
         "restricciones (`red.verificar`): el grano se conserva por zona y en total, ningún destino "
         "recibe más que su capacidad, el silo no pasa de lo contratado ni del tope, la cola no "
         "pasa de lo tolerado. Las pruebas comprueban además que el perfecto nunca cuesta más que "
-        "el habitual ni que el robusto, que con más capacidad no sube lo sin atender, un caso "
-        "chico resuelto a mano y que dos corridas dan lo mismo "
-        "([`tests/test_red.py`](tests/test_red.py)).",
+        "el habitual ni que el robusto, que con más capacidad no sube lo sin atender, casos chicos "
+        "resueltos a mano, que la decisión entera es la mejor de todas las posibles en un caso "
+        "chico (y redondear hacia arriba no), que no depende del orden de las campañas y que dos "
+        "corridas dan lo mismo ([`tests/test_red.py`](tests/test_red.py)).",
         "",
-        "**La demo web** usa hoy el modelo cuadrático (tres coeficientes, clave `modelo`). Con "
-        "las mismas campañas, esto muestra la página, esto da el repo con el modelo elegido y esto "
-        "daría la página con la clave nueva `modelo_tramos`:",
+        frase_pagina(r),
         "",
         tabla_pagina(r),
+    ]
+
+
+def _fuera(r: dict[str, Any]) -> list[str]:
+    """La decisión probada fuera de muestra (vacío si el resumen no la trae)."""
+    fuera = r["red"].get("fuera_de_muestra")
+    if not fuera:
+        return []
+    n = fuera["n_campanas"]
+    elegido = NOMBRES_MODELO[r["modelo_elegido"]["modelo"]].lower()
+    return [
+        f"**La decisión fuera de muestra.** Para cada una de las {n} campañas, el modelo "
+        f"({elegido}) se ajusta sin ella, se pronostican las otras {n - 1} y se decide con ellas "
+        "el silo y los turnos; después la campaña se opera con lo que de verdad cosechó (el "
+        "rendimiento simulado, con su ruido, no el pronosticado). Bs y t por campaña:",
+        "",
+        rr.tabla_fuera(r),
+        "",
+        "No es una prueba en el tiempo: para decidir una campaña se usan también las que vinieron "
+        "después. El detalle por campaña está en `outputs/red_fuera.csv`.",
+        "",
     ]
 
 
@@ -450,6 +517,7 @@ def _sensibilidad(r: dict[str, Any]) -> list[str]:
         "",
         tabla_lluvia(r),
         "",
+        *([frase_lluvia(r), ""] if frase_lluvia(r) else []),
         "![Soya que llega a la planta según cuánto cambia la lluvia de cada escenario]"
         "(docs/img/produccion_lluvia.png)",
         "",
@@ -594,6 +662,7 @@ def reporte_md(r: dict[str, Any], img: str = "../docs/img") -> str:
             "",
             tabla_lluvia(r),
             "",
+            *([frase_lluvia(r), ""] if frase_lluvia(r) else []),
             tabla_capacidades(r),
             "",
             f"![Sensibilidad lluvia × capacidad]({img}/sensibilidad.png)",
@@ -630,6 +699,11 @@ def reporte_md(r: dict[str, Any], img: str = "../docs/img") -> str:
             "",
             rr.tabla_historia(r),
             "",
+            *(
+                ["### La decisión fuera de muestra", "", rr.tabla_fuera(r), ""]
+                if r["red"].get("fuera_de_muestra")
+                else []
+            ),
             "### Sensibilidad de la decisión",
             "",
             rr.tabla_sensibilidad(r),
@@ -638,9 +712,8 @@ def reporte_md(r: dict[str, Any], img: str = "../docs/img") -> str:
             "",
             "## Lo que muestra la demo web",
             "",
-            f"{pagina['nota']} La página elige las campañas igual que el repo; la diferencia en "
-            "las cifras sale del modelo (cuadrático en la página, el elegido por validación aquí). "
-            "La última columna es la cuenta de la página con la clave nueva `modelo_tramos`.",
+            f"{pagina['nota']} La página elige las campañas igual que el repo. La última columna "
+            "es lo que mostraría una página sin la clave `modelo_tramos`, con el cuadrático.",
             "",
             tabla_pagina(r),
             "",

@@ -146,8 +146,9 @@ Indicadores:
 
 ## 7. Escenarios y sensibilidad · `pronostico.py`, `pipeline.py`
 
-- **Escenarios**: se ordenan las 23 campañas por la lluvia total $\sum_z L_{z,t}$ y se toman la
-  más seca, la mediana y la más lluviosa. Son veranos que ocurrieron, no inventados.
+- **Escenarios**: se ordenan las 23 campañas por la lluvia media de las cinco zonas,
+  $\frac{1}{5}\sum_z L_{z,t}$ (la suma ordena igual), y se toman la más seca, la mediana y la más
+  lluviosa. Son veranos que ocurrieron, no inventados.
 - **Sensibilidad**: para cada escenario, la grilla $\Delta \in \{-40, -35, \dots, +40\}$ % de
   lluvia por $C \in \{3.000, 3.250, \dots, 12.000\}$ t/día (los rangos de la página).
 
@@ -218,10 +219,12 @@ y en la última semana todo lo que sigue esperando pasa a $U$. Es `cola.simular_
 que cada una cosechó esa semana. Como $\bar W_p < K_p$ (un día es menos que una semana),
 $U_s \le Q_s$ y el reparto nunca da envíos negativos.
 
-### Programa lineal (perfecto y robusto)
+### El programa (perfecto y robusto)
 
-Variables. **Primera etapa**, comunes a todos los escenarios: $K^\text{silo}_z \ge 0$, toneladas de
-silo bolsa contratadas en la zona, y $r_s \ge 0$, turnos extra reservados para la semana $s$.
+Variables. **Primera etapa**, comunes a todos los escenarios y **enteras**: $b_z \in \{0, 1,
+\dots, 30\}$ bolsas de silo de 200 t contratadas en la zona ($K^\text{silo}_z = 200\, b_z$
+toneladas, hasta el tope de 6.000 t) y $r_s \in \{0, 1, \dots, 6\}$ turnos extra reservados para
+la semana $s$.
 **Segunda etapa**, una copia por escenario $\omega$: el envío $x_{z,d,s,\omega} \ge 0$, lo guardado
 en silo al cierre $S_{z,s,\omega} \ge 0$, la cola al cierre $W_{d,s,\omega} \ge 0$ y lo sin
 atender $U_{z,s,\omega} \ge 0$.
@@ -256,26 +259,42 @@ programa la necesita como variable (no está entre lo que se contrata): sin ella
 deja esperar a los camiones un día no sería factible y el habitual podría salir más barato que el
 óptimo.
 
-- **Perfecto**: un solo escenario con $p_\omega = 1$; el silo y los turnos se eligen sabiendo el
-  año.
+- **Perfecto**: un solo escenario con $p_\omega = 1$; las bolsas y los turnos (enteros) se eligen
+  sabiendo el año.
 - **Robusto**: las 23 campañas, cada una con $p_\omega = 1/23$ (aproximación por promedio
   muestral: el costo esperado es el promedio de lo que habría costado cada campaña que ocurrió).
-  Es un solo programa con una primera etapa común y 23 copias de la segunda (unas 6.100 variables).
-  La primera etapa se redondea hacia arriba a bolsas enteras de 200 t y a turnos enteros, y se
-  vuelve a resolver la segunda etapa de cada campaña con eso fijo: los costos que se informan son
-  los del plan contratable.
+  Es un solo programa con una primera etapa común (17 variables enteras) y 23 copias de la
+  segunda (unas 6.100 variables continuas).
 - **Seco, normal y lluvioso** (§7) son tres de esas campañas: sus planes son los de su campaña y
   solo se muestran. No se usan pesos por tercil (8/23, 7/23, 8/23): las campañas que representan
   al seco y al lluvioso son las de menos soya de su tercil, así que esos pesos suponían que la
   planta se aprieta en el 30 % de las campañas, contra 15 de 23 en la historia.
 
-Se resuelve con `scipy.optimize.linprog(method="highs")` y matrices ralas. **Desempate**: entre los
-planes de costo mínimo puede haber varios (la cola no cuesta, y dos semanas pueden dar igual), así
-que se resuelve una segunda vez minimizando las toneladas-semana en cola y en silo, con el costo
-fijado en su óptimo (más una tolerancia de $10^{-11}$ relativa; si HiGHS no la acepta, $10^{-9}$ o
-$10^{-7}$). Así el plan no deja esperar grano sin motivo y la solución no depende de qué óptimo
-encuentra primero el solver. Al redondear la primera etapa se descuenta una milésima de turno o de
-bolsa, para que los restos del solver ($10^{-8}$) no se vuelvan un turno entero.
+**Cómo se resuelve**, con HiGHS y matrices ralas:
+
+1. **Primera etapa entera** (`red.contratar`): el programa completo con $b_z$ y $r_s$ enteros,
+   con `scipy.optimize.milp` hasta probar el óptimo (`mip_rel_gap = 0`). Suele haber varias
+   primeras etapas con el mismo costo: con un día de cola tolerada, un turno en una semana o en la
+   siguiente recibe lo mismo. Así que se resuelve una segunda vez, entre las de costo mínimo
+   (con una tolerancia de $10^{-9}$ relativa, un centavo y medio en Bs 15 millones; si HiGHS no la
+   acepta, $10^{-7}$), minimizando las toneladas-semana en cola y en silo. Y si aún empatan (una
+   bolsa en una zona o en otra guarda lo mismo y el grano paga su flete igual), una tercera vez
+   por el orden de la lista: bolsas en las primeras zonas y turnos en las primeras semanas. Sin
+   este paso, Linux y Windows ponían la bolsa del perfecto del año normal en zonas distintas.
+2. **Segunda etapa** con la primera fija: `scipy.optimize.linprog(method="highs")`, con el mismo
+   **desempate**: entre los planes de costo mínimo (la cola no cuesta, y dos semanas pueden dar
+   igual), el de menos toneladas-semana en cola y en silo, con el costo fijado en su óptimo (más
+   $10^{-11}$ relativa; si HiGHS no la acepta, $10^{-9}$ o $10^{-7}$).
+
+Así el plan no deja esperar grano sin motivo y la solución no depende de qué óptimo encuentra
+primero el solver: los mismos archivos en Linux y en Windows. Antes la primera etapa salía del
+programa lineal redondeada hacia arriba; eso no es óptimo (en el caso, 10 turnos en vez de 9, Bs
+2.606 más por campaña) y, con varios óptimos del programa lineal, cada plataforma redondeaba uno
+distinto. Ese redondeo (`red.redondear`) queda solo para compararlo con la decisión entera.
+
+**Por qué esa cantidad de turnos** (`red.explicar`): se resuelve el mismo programa entero
+obligando a reservar un turno menos y uno más. La diferencia de costo medio dice cuánto ahorra el
+último turno reservado y cuánto ahorraría uno más, contra los Bs 20.000 que cuesta cada uno.
 
 ### Por qué el perfecto no cuesta más que el habitual ni que el robusto
 
@@ -285,7 +304,7 @@ costar más. El robusto fija la primera etapa sin saber el año; el perfecto la 
 el mismo programa: en cada escenario $\text{costo}_\text{perfecto} \le \text{costo}_\text{robusto}$.
 El robusto sí puede costar más que el habitual en un año que no lo necesita (paga lo reservado sin
 usarlo); en promedio sobre las campañas no, porque «no contratar nada» es una primera etapa
-posible (salvo lo que agrega redondear hacia arriba, que las pruebas comprueban).
+entera posible.
 
 ### Valor de la información y ahorro
 
@@ -305,10 +324,29 @@ Como son promedios sobre todas las campañas, no dependen de qué campaña repre
 
 - Cada campaña se opera con el silo y los turnos del robusto (su segunda etapa), con el habitual y
   con el perfecto. Se informa el costo medio y en cuántas campañas queda soya sin atender. Es una
-  evaluación dentro de muestra: la decisión se toma con esas mismas campañas.
+  evaluación dentro de muestra: la decisión se toma con esas mismas campañas y con su cosecha
+  pronosticada.
 - Sensibilidad: el robusto se vuelve a decidir sobre las 23 campañas con el margen a la mitad y al
   doble, el silo a la mitad, el turno al doble, el cupo del tercero en cero y al doble, y la cola
   tolerada en 0 y 2 días; ahorro y VI son promedios sobre las 23.
+
+### Fuera de muestra · `prueba_fuera.py`
+
+La evaluación dentro de muestra es optimista dos veces: la decisión se ajusta a las mismas
+campañas con que se evalúa, y cada campaña se evalúa con su cosecha **pronosticada**, sin el
+error del pronóstico. Para cada campaña $\omega$:
+
+1. se ajusta el modelo de rendimiento (la familia elegida en §3) sin $\omega$;
+2. con ese modelo se pronostican las otras 22 y se decide la primera etapa entera con ellas, cada
+   una con peso $1/22$;
+3. $\omega$ se opera con esa primera etapa y con su cosecha **simulada** (el rendimiento con su
+   ruido del 6 %, §2), la que de verdad llegó, y se compara con el habitual y con el perfecto en
+   esa misma cosecha.
+
+Se informan el costo medio, la soya sin atender y en cuántas campañas el robusto queda corto, y
+cuánto cambia lo contratado de una campaña a otra. No es una prueba en el tiempo: para decidir
+$\omega$ se usan también las campañas posteriores. La familia del modelo no se vuelve a elegir en
+cada pliegue: el por tramos gana con margen (§3).
 
 ## 11. Lo que comprueban las pruebas · `tests/`
 
@@ -321,8 +359,9 @@ Como son promedios sobre todas las campañas, no dependen de qué campaña repre
 - más lluvia en el tramo seco da más producción, con los tres modelos; más capacidad nunca da más
   cola, en toda la grilla;
 - la capacidad mínima cumple y una tonelada menos no;
-- el parseo de una respuesta grabada de NASA POWER (sin red) y que las respuestas guardadas rearman
-  `lluvia_scz.json`;
+- el parseo de una respuesta grabada de NASA POWER (sin red), que rechaza una respuesta sin la
+  unidad `mm/day` y que las respuestas guardadas rearman `lluvia_scz.json`;
+- que la validación elige el modelo por tramos en los datos del caso;
 - `export-web` da las mismas claves que el JSON de la página, con el mismo contenido, y solo
   agrega `modelo_tramos` y `red`; con `modelo_tramos`, la cuenta de la página da el acopio del
   repo;
@@ -331,7 +370,15 @@ Como son promedios sobre todas las campañas, no dependen de qué campaña repre
   cuesta igual o menos que el habitual y que el robusto en cada escenario; lo sin atender no sube
   si sube la capacidad de la planta, el cupo del tercero o el tope de turnos; casos chicos
   resueltos a mano (silo que guarda una semana, turno más barato que el silo, tercero más barato
-  que perder la soya, la cola tolerada, la reserva en dos etapas según la probabilidad); que el
-  robusto se decide sobre las 23 campañas con peso igual y cuesta en promedio igual o menos que el
-  habitual; que el perfecto cuesta igual o menos que el robusto en cada campaña; la penalidad; la
-  cola con tope; determinismo.
+  que perder la soya, la cola tolerada, la reserva en dos etapas según la probabilidad); que la
+  decisión entera es la mejor de todas las primeras etapas posibles en un caso chico (y que
+  redondear hacia arriba no lo es); que a igual costo se elige el contrato que menos hace
+  esperar, y a igual costo y espera, el primero de la lista; que el robusto se decide sobre las 23 campañas con peso igual, con bolsas y turnos
+  enteros, y cuesta en promedio igual o menos que el habitual, que el continuo redondeado y que
+  con un turno menos o uno más; que el perfecto cuesta igual o menos que el robusto en cada
+  campaña; que la decisión no cambia si las campañas llegan en otro orden; la penalidad; la cola
+  con tope; determinismo;
+- fuera de muestra (`tests/test_prueba_fuera.py`): una fila por campaña, la campaña dejada fuera
+  no entra en su decisión (cambiar sus rendimientos no cambia lo contratado), la cosecha simulada
+  es la de `campanas.csv`, el perfecto no cuesta más que el robusto ni que el habitual, y el
+  resumen cuadra con las filas.

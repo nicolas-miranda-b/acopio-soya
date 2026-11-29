@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from itertools import pairwise
+from itertools import pairwise, product
 
 import numpy as np
 import numpy.typing as npt
@@ -18,7 +18,9 @@ from acopio.red import (
     Plan,
     Red,
     armar_red,
+    contratar,
     costo,
+    costo_medio,
     distancia_km,
     matriz_cosecha,
     pesos_terciles,
@@ -223,12 +225,32 @@ def test_el_robusto_se_decide_sobre_todas_las_campanas(resultado: Resultado) -> 
     sol = resolver(r.red, cosechas, [peso] * len(cosechas), "robusto")
     assert np.allclose(sol.turnos, r.robusto.continuo.turnos, atol=1e-6)
     assert np.allclose(sol.silo, r.robusto.continuo.silo, atol=1e-6)
-    # Lo contratado es eso redondeado hacia arriba.
-    assert (r.robusto.silo >= r.robusto.continuo.silo - 1e-6).all()
-    assert (r.robusto.turnos >= r.robusto.continuo.turnos - 1e-6).all()
+    # Lo contratado son bolsas y turnos enteros.
+    bolsas = r.robusto.silo / r.red.silo_bolsa_t
+    assert np.array_equal(bolsas, np.round(bolsas))
+    assert np.array_equal(r.robusto.turnos, np.round(r.robusto.turnos))
+    # El entero cuesta lo mismo o más que el continuo (que admite fracciones), y lo mismo o menos
+    # que redondear el continuo hacia arriba, con un turno menos y con uno más.
+    e = r.explicacion
+    assert e is not None
+    assert sol.costo_esperado <= r.robusto.costo_esperado + 1
+    assert r.robusto.costo_esperado <= e.costo_arriba + 1
+    for vecino in (e.costo_menos, e.costo_mas):
+        assert vecino is not None
+        assert r.robusto.costo_esperado <= vecino + 1
     # Cada escenario que se muestra es su campaña.
     for nombre, campana in r.campanas_escenario.items():
         assert r.planes["robusto"][nombre] is r.robusto.planes[str(campana)]
+
+
+def test_la_decision_no_depende_del_orden_de_las_campanas(resultado: Resultado) -> None:
+    # Hay contratos con el mismo costo; el desempate (menos grano esperando) elige uno solo,
+    # aunque las campañas lleguen al solver en otro orden.
+    r = resultado.red_calculada
+    cosechas = [p.cosecha for p in r.robusto.planes.values()][::-1]
+    otro = contratar(r.red, cosechas, [1 / len(cosechas)] * len(cosechas))
+    assert np.array_equal(otro.turnos, r.robusto.turnos)
+    assert np.array_equal(otro.silo, r.robusto.silo)
 
 
 def test_el_robusto_ahorra_en_promedio_sobre_las_campanas(resultado: Resultado) -> None:
@@ -334,6 +356,85 @@ def test_dos_etapas_reserva_si_la_probabilidad_lo_paga(peso: float, silo: float)
     )
     perdido = robusto.planes["grande"].total_sin_atender
     assert perdido == pytest.approx(10 - silo, abs=1e-6)
+
+
+def test_la_decision_entera_es_la_mejor_de_todas() -> None:
+    # Planta de 20 t/semana sin cola ni silo; un turno (4 Bs) recibe 10 t más; el tercero, 1 Bs/t
+    # más que la planta. Dos años con el mismo peso: sobran 10 t o 13 t en la semana 2.
+    # Continuo: 1,3 turnos (5,2 Bs). Enteros: 1 turno cuesta 4 + 0,5 × 3 × 1 = 5,5 Bs; 2 turnos,
+    # 8 Bs. Redondear hacia arriba (2) no es lo mejor; el programa entero tiene que dar 1.
+    red = red_chica(silo_tope_t=0, turno_bs=4, turnos_tope=2, terceros=(20.0, 1.0))
+    cosechas = [np.array([[0.0, 30.0, 0.0]]), np.array([[0.0, 33.0, 0.0]])]
+    pesos = [0.5, 0.5]
+    continuo = resolver(red, cosechas, pesos, "robusto")
+    assert continuo.turnos.tolist() == pytest.approx([0, 1.3, 0], abs=1e-6)
+    contrato = contratar(red, cosechas, pesos)
+    assert contrato.turnos.tolist() == [0, 1, 0]
+    flete = 0.5 * 30 + 0.5 * 33
+    assert contrato.costo_esperado == pytest.approx(flete + 5.5)
+    # Contra todas las primeras etapas enteras posibles (3 semanas × 0 a 2 turnos).
+    sin_silo = np.zeros(1)
+    costos = {
+        t: costo_medio(red, cosechas, sin_silo, np.array(t, dtype=np.float64))
+        for t in product(range(3), repeat=3)
+    }
+    assert min(costos, key=lambda t: costos[t]) == (0, 1, 0)
+    assert contrato.costo_esperado == pytest.approx(min(costos.values()))
+    arriba = redondear(red, continuo.silo, continuo.turnos)[1]
+    assert arriba.tolist() == [0, 2, 0]
+    assert costo_medio(red, cosechas, sin_silo, arriba) == pytest.approx(flete + 8)
+    # El robusto y el perfecto usan esa primera etapa entera.
+    robusto = plan_robusto(red, {"a": cosechas[0], "b": cosechas[1]}, {"a": 0.5, "b": 0.5})
+    assert robusto.turnos.tolist() == [0, 1, 0]
+    assert plan_perfecto(red, cosechas[1]).turnos.tolist() == [0, 1, 0]  # 3 t al tercero: 3 Bs
+
+
+def test_a_igual_costo_elige_el_que_menos_hace_esperar() -> None:
+    # Planta de 20 t/semana con un día de cola (10 t). Llegan 30 t dos semanas seguidas: sin
+    # turnos, la segunda semana la cola pasaría de 10 t y se perderían 10. Un turno (10 t más) en
+    # cualquiera de las dos lo evita al mismo costo; con el turno en la primera, la cola de esa
+    # semana es 0 en vez de 10 t. El desempate tiene que elegir la primera.
+    red = red_chica(capacidad_dia=10, dias_semana=2, dias_cola=1, silo_tope_t=0, turnos_tope=1)
+    cosecha = np.array([[0.0, 30.0, 30.0, 0.0]])
+    contrato = contratar(red, [cosecha], [1.0])
+    assert contrato.turnos.tolist() == [0, 1, 0, 0]
+    costos = [
+        costo_medio(red, [cosecha], np.zeros(1), np.array(t, dtype=np.float64))
+        for t in ([0, 1, 0, 0], [0, 0, 1, 0])
+    ]
+    assert costos[0] == pytest.approx(costos[1])
+
+
+def test_si_aun_empatan_gana_el_orden_de_la_lista() -> None:
+    # Dos zonas iguales (flete 1, penalidad 100) y una planta de 20 t/semana sin cola. La
+    # semana 2 llegan 30 t: 10 no entran y conviene guardarlas una semana en silo (2 Bs/t),
+    # en una bolsa de 10 t. En la zona A o en la B cuesta lo mismo y hace esperar lo mismo:
+    # el desempate por orden pone la bolsa en la primera zona de la lista.
+    planta = Destino("planta", "Planta", 0.0, 0.0, 20.0, 1, 0.0, True)
+    red = Red(
+        zonas=("A", "B"),
+        destinos=(planta,),
+        km=np.ones((2, 1)),
+        flete_bs_t=np.ones((2, 1)),
+        penalidad_bs_t=np.array([100.0, 100.0]),
+        habitual=(0, 0),
+        turnos_en=0,
+        silo_bs_t=2.0,
+        silo_tope_t=100.0,
+        silo_bolsa_t=10.0,
+        turno_bs=5.0,
+        turno_t=10.0,
+        turnos_tope=0.0,
+        dias_cola=0.0,
+    )
+    cosecha = np.array([[5.0, 15.0, 0.0], [5.0, 15.0, 0.0]])
+    contrato = contratar(red, [cosecha], [1.0])
+    assert contrato.silo.tolist() == [10, 0]
+    costos = [
+        costo_medio(red, [cosecha], np.array(silo), np.zeros(3)) for silo in ([10.0, 0], [0, 10.0])
+    ]
+    assert costos[0] == pytest.approx(costos[1])
+    assert plan_perfecto(red, cosecha).silo_contratado.tolist() == [10, 0]
 
 
 def test_redondea_hacia_arriba_a_bolsas_y_turnos_enteros() -> None:

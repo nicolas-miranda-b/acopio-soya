@@ -101,7 +101,7 @@ def parsear_mensual(respuesta: dict[str, Any]) -> dict[str, float]:
     except KeyError as error:
         raise ValueError(f"la respuesta no trae {PARAMETRO}: {error}") from error
     unidades = respuesta.get("parameters", {}).get(PARAMETRO, {}).get("units")
-    if unidades not in (None, "mm/day"):
+    if unidades != "mm/day":  # sin unidad no se sabe si multiplicar por los días del mes
         raise ValueError(f"unidad inesperada para {PARAMETRO}: {unidades!r} (se espera mm/day)")
     relleno = float(respuesta.get("header", {}).get("fill_value", -999.0))
     meses: dict[str, float] = {}

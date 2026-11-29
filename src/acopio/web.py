@@ -1,16 +1,17 @@
 """JSON para la demo web, con la misma estructura y claves que ``public/demos/agro.json``.
 
-La página evalúa el rendimiento con tres coeficientes (``a + b·x + c·x²``), así que la clave
-``modelo`` lleva siempre el modelo **cuadrático**, aunque la validación elija otro; sus ``r2`` y
-``mae`` son los de dentro de muestra, que es lo que la página dice con «explica el … % de la
-variación». El repo informa además los errores fuera de muestra.
+La página calcula el rendimiento con ``modelo_tramos`` cuando el JSON lo trae (el modelo que
+eligió la validación) y, si no, con los tres coeficientes de ``modelo`` (``a + b·x + c·x²``). Por
+eso la clave ``modelo`` lleva siempre el **cuadrático**, aunque la validación elija otro; sus
+``r2`` y ``mae`` son los de dentro de muestra, que es lo que decía la página con «explica el … %
+de la variación».
 
-Claves nuevas (solo se agregan: las de hoy no cambian, ``CLAVES_NUEVAS``):
+Claves nuevas (solo se agregan: las de antes no cambian, ``CLAVES_NUEVAS``):
 
-* ``modelo_tramos``: los parámetros del modelo por tramos, el que eligió la validación, para que
-  la página calcule con el mismo modelo que el repo;
-* ``red``: la red de acopio, con los tres planes por escenario y los supuestos
-  (``red.resumen_red``).
+* ``modelo_tramos``: los parámetros del modelo por tramos, para que la página calcule con el
+  mismo modelo que el repo;
+* ``red``: la red de acopio, con los tres planes por escenario, los supuestos y la decisión
+  probada fuera de muestra (``red.resumen_red``).
 
 ``cifras_pagina`` repite en Python la cuenta que hace el navegador (``agro.tsx``) con ese JSON,
 para saber qué muestra la página en cada escenario, con cualquiera de los dos modelos.
@@ -50,6 +51,7 @@ CLAVES_RED_WEB = (
     "sin_atender_esperado_t",
     "valor_informacion_bs",
     "ahorro_robusto_bs",
+    "fuera_de_muestra",
 )
 
 
@@ -82,7 +84,7 @@ def modelo_tramos(resultado: Resultado) -> dict[str, Any]:
 def red_web(resultado: Resultado) -> dict[str, Any]:
     """La red para la página: planes por escenario con su uso semanal, decisión y supuestos."""
     completa = resumen_red(resultado.red_calculada, resultado.planta.primera_semana, detalle=True)
-    return {clave: completa[clave] for clave in CLAVES_RED_WEB}
+    return {clave: completa[clave] for clave in CLAVES_RED_WEB if clave in completa}
 
 
 def exportar_web(resultado: Resultado) -> dict[str, Any]:

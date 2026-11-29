@@ -1,13 +1,15 @@
 """Todo el cálculo en un solo lugar: de ``lluvia_scz.json`` al resultado que escriben las salidas.
 
 Es determinista: la única fuente de azar es el ruido de los rendimientos simulados, con semilla
-fija, y los programas lineales de la red (``red.py``) se resuelven con HiGHS, que da siempre la
-misma solución para el mismo problema. Correrlo dos veces da lo mismo.
+fija. Los programas de la red (``red.py``) se resuelven con HiGHS hasta el óptimo y, cuando hay
+varios óptimos, con un desempate explícito (el que menos grano deja esperando y, si aún empatan,
+el orden de la lista), así que la solución no depende de cuál encuentra primero el solver.
+Correrlo dos veces da lo mismo.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -41,8 +43,9 @@ from acopio.pronostico import (
     pronosticar,
     sensibilidad,
 )
+from acopio.prueba_fuera import probar_fuera
 from acopio.red import ResultadoRed, calcular_red
-from acopio.simulacion import Registro, simular_historia
+from acopio.simulacion import Registro, ReglaSimulada, simular_historia
 
 Vector = npt.NDArray[np.float64]
 
@@ -66,6 +69,9 @@ class Resultado:
     escenarios: dict[str, Escenario] = field(default_factory=dict, repr=False)
     sensibilidad: list[FilaSensibilidad] = field(default_factory=list, repr=False)
     capacidad_minima: dict[str, dict[float, int]] = field(default_factory=dict)
+    #: Acopio de cada escenario según el cambio de lluvia, con la regla con que se simuló (para
+    #: separar lo que dice la lluvia de lo que agrega el modelo estimado).
+    acopio_regla: dict[str, dict[float, float]] = field(default_factory=dict)
     red: ResultadoRed | None = field(default=None, repr=False)
 
     @property
@@ -141,6 +147,23 @@ def calcular(
         }
         for nombre, e in escenarios.items()
     }
+    regla = ReglaSimulada()
+    acopio_regla = {
+        nombre: {
+            float(pct): pronosticar(
+                nombre=nombre,
+                campana=campana,
+                lluvia_campana={z.nombre: lluvia[z.nombre][campana] for z in zonas},
+                modelo=regla,
+                zonas=zonas,
+                planta=planta,
+                curvas=curvas,
+                lluvia_pct=pct,
+            ).acopio_total
+            for pct in LLUVIA_PCT
+        }
+        for nombre, campana in elegidas.items()
+    }
     red = calcular_red(
         zonas=zonas,
         planta=planta,
@@ -152,6 +175,20 @@ def calcular(
         modelo=elegido.modelo,
         curvas=curvas,
     )
+    fuera = probar_fuera(
+        ajustador=AJUSTADORES[elegido.nombre],
+        x=x,
+        y=y,
+        grupos=grupos,
+        historia=historia,
+        red=red.red,
+        zonas=zonas,
+        planta=planta,
+        curvas=curvas,
+        lluvia=lluvia,
+        campanas=campanas,
+    )
+    red = replace(red, fuera=fuera)
     return Resultado(
         fuente=FUENTE,
         zonas=zonas,
@@ -168,5 +205,6 @@ def calcular(
         escenarios=escenarios,
         sensibilidad=grilla,
         capacidad_minima=minima,
+        acopio_regla=acopio_regla,
         red=red,
     )

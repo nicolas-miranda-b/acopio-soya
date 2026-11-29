@@ -149,3 +149,15 @@ def test_en_los_datos_del_caso(resultado: Resultado) -> None:
     assert resultado.elegido.nombre in resultado.validaciones
     mejor = min(resultado.validaciones.values(), key=lambda v: v.mae_fuera)
     assert resultado.elegido.mae_fuera <= mejor.mae_fuera + mejor.error_estandar
+
+
+def test_la_validacion_elige_el_modelo_por_tramos(resultado: Resultado) -> None:
+    """Lo que dice el README: el por tramos gana fuera de muestra y ningún simple queda cerca."""
+    tramos = resultado.validaciones["tramos"]
+    assert resultado.elegido is tramos
+    umbral = tramos.mae_fuera + tramos.error_estandar
+    for nombre in ("lineal", "cuadratico"):
+        assert resultado.validaciones[nombre].mae_fuera > umbral, nombre
+    # La simulación usa una meseta con quiebres en 650 y 900 mm: el seco se recupera bien.
+    modelo = tramos.modelo.parametros()
+    assert modelo["quiebre_seco"] * 1000 == pytest.approx(650, abs=30)

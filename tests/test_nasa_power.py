@@ -61,6 +61,19 @@ def test_rechaza_otra_unidad() -> None:
         parsear_mensual(respuesta)
 
 
+def test_rechaza_respuesta_sin_unidad() -> None:
+    # Sin «mm/day» no se sabe si el valor es diario o mensual: multiplicar a ciegas daría 30 veces
+    # la lluvia, o no multiplicar daría la treintava parte.
+    respuesta = copy.deepcopy(respuesta_grabada())
+    del respuesta["parameters"]["PRECTOTCORR"]["units"]
+    with pytest.raises(ValueError, match="unidad"):
+        parsear_mensual(respuesta)
+    sin_bloque = copy.deepcopy(respuesta_grabada())
+    del sin_bloque["parameters"]
+    with pytest.raises(ValueError, match="unidad"):
+        parsear_mensual(sin_bloque)
+
+
 def test_rechaza_respuesta_sin_el_parametro() -> None:
     with pytest.raises(ValueError, match="PRECTOTCORR"):
         parsear_mensual({"properties": {"parameter": {}}})

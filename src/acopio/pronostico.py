@@ -4,8 +4,8 @@
   [0,3; 3,4] t/ha relativas para no extrapolar fuera de lo razonable.
 * Producción de la zona = ha × t/ha. Acopio de la planta = producción × participación.
 * Llegada semanal = Σ_zonas acopio de la zona × curva de llegada de la zona.
-* Escenarios seco, normal y lluvioso: campañas reales elegidas por la lluvia total (suma de las
-  cinco zonas): la más seca, la mediana y la más lluviosa.
+* Escenarios seco, normal y lluvioso: campañas reales elegidas por la lluvia de las cinco zonas
+  (la suma ordena igual que la media): la más seca, la mediana y la más lluviosa.
 * Capacidad mínima: la menor recepción diaria con la que la peor cola no pasa de N días. La cola
   baja (o se queda igual) cuando sube la capacidad, así que se busca por bisección.
 """

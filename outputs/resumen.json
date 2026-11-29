@@ -75,9 +75,9 @@
         "b": 1.5048
       },
       "mae_dentro_t_ha": 0.281,
-      "r2_dentro": 0.338,
+      "r2_dentro": 0.3381,
       "mae_fuera_t_ha": 0.301,
-      "r2_fuera": 0.194,
+      "r2_fuera": 0.1942,
       "error_estandar_t_ha": 0.034
     },
     "cuadratico": {
@@ -88,9 +88,9 @@
         "c": -7.5491
       },
       "mae_dentro_t_ha": 0.14,
-      "r2_dentro": 0.853,
+      "r2_dentro": 0.8525,
       "mae_fuera_t_ha": 0.149,
-      "r2_fuera": 0.835,
+      "r2_fuera": 0.8351,
       "error_estandar_t_ha": 0.012
     },
     "tramos": {
@@ -103,9 +103,9 @@
         "quiebre_humedo": 0.77
       },
       "mae_dentro_t_ha": 0.115,
-      "r2_dentro": 0.886,
+      "r2_dentro": 0.8861,
       "mae_fuera_t_ha": 0.119,
-      "r2_fuera": 0.876,
+      "r2_fuera": 0.8757,
       "error_estandar_t_ha": 0.01
     }
   },
@@ -140,6 +140,7 @@
     "seco": {
       "campana": 2016,
       "lluvia_total_mm": 2484,
+      "lluvia_media_mm": 497,
       "lluvia_mm": {
         "Cuatro Cañadas": 547,
         "San Julián": 515,
@@ -175,6 +176,7 @@
     "normal": {
       "campana": 2021,
       "lluvia_total_mm": 3282,
+      "lluvia_media_mm": 656,
       "lluvia_mm": {
         "Cuatro Cañadas": 680,
         "San Julián": 691,
@@ -210,6 +212,7 @@
     "lluvioso": {
       "campana": 2008,
       "lluvia_total_mm": 5188,
+      "lluvia_media_mm": 1038,
       "lluvia_mm": {
         "Cuatro Cañadas": 1098,
         "San Julián": 1078,
@@ -327,6 +330,65 @@
         "30": 173054,
         "35": 166425,
         "40": 159797
+      }
+    },
+    "acopio_t_segun_lluvia_pct_regla": {
+      "seco": {
+        "-40": 90249,
+        "-35": 102212,
+        "-30": 114174,
+        "-25": 126137,
+        "-20": 138100,
+        "-15": 150511,
+        "-10": 163001,
+        "-5": 175491,
+        "0": 187981,
+        "5": 200471,
+        "10": 212961,
+        "15": 225451,
+        "20": 234643,
+        "25": 238477,
+        "30": 239692,
+        "35": 240219,
+        "40": 240746
+      },
+      "normal": {
+        "-40": 131703,
+        "-35": 147829,
+        "-30": 163956,
+        "-25": 180083,
+        "-20": 196209,
+        "-15": 212336,
+        "-10": 228463,
+        "-5": 241339,
+        "0": 242773,
+        "5": 243612,
+        "10": 244452,
+        "15": 245291,
+        "20": 246131,
+        "25": 246970,
+        "30": 246656,
+        "35": 241972,
+        "40": 236294
+      },
+      "lluvioso": {
+        "-40": 240565,
+        "-35": 242216,
+        "-30": 243465,
+        "-25": 244713,
+        "-20": 245830,
+        "-15": 240957,
+        "-10": 231941,
+        "-5": 222867,
+        "0": 213792,
+        "5": 204718,
+        "10": 195643,
+        "15": 186569,
+        "20": 179303,
+        "25": 177549,
+        "30": 177085,
+        "35": 176621,
+        "40": 176158
       }
     },
     "dias_cola_segun_capacidad_t_dia": {
@@ -450,38 +512,9 @@
     }
   },
   "pagina": {
-    "modelo": "cuadratico",
-    "nota": "Lo que muestra la demo web con el JSON de export-web (modelo cuadrático).",
+    "modelo": "tramos",
+    "nota": "Lo que muestra la demo web con el JSON de export-web: calcula con `modelo_tramos`, el modelo elegido.",
     "escenarios": {
-      "seco": {
-        "campana": 2016,
-        "acopio_t": 191832,
-        "camiones_dia_pico": 226.4,
-        "semana_pico": "2025-04-21",
-        "semanas_sobre_capacidad": 0,
-        "cola_max_t": 0,
-        "dias_cola": 0.0
-      },
-      "normal": {
-        "campana": 2021,
-        "acopio_t": 237935,
-        "camiones_dia_pico": 279.0,
-        "semana_pico": "2025-04-21",
-        "semanas_sobre_capacidad": 3,
-        "cola_max_t": 13064,
-        "dias_cola": 2.01
-      },
-      "lluvioso": {
-        "campana": 2008,
-        "acopio_t": 201522,
-        "camiones_dia_pico": 234.5,
-        "semana_pico": "2025-04-21",
-        "semanas_sobre_capacidad": 1,
-        "cola_max_t": 392,
-        "dias_cola": 0.06
-      }
-    },
-    "escenarios_tramos": {
       "seco": {
         "campana": 2016,
         "acopio_t": 186477,
@@ -508,6 +541,35 @@
         "semanas_sobre_capacidad": 1,
         "cola_max_t": 2634,
         "dias_cola": 0.41
+      }
+    },
+    "escenarios_cuadratico": {
+      "seco": {
+        "campana": 2016,
+        "acopio_t": 191832,
+        "camiones_dia_pico": 226.4,
+        "semana_pico": "2025-04-21",
+        "semanas_sobre_capacidad": 0,
+        "cola_max_t": 0,
+        "dias_cola": 0.0
+      },
+      "normal": {
+        "campana": 2021,
+        "acopio_t": 237935,
+        "camiones_dia_pico": 279.0,
+        "semana_pico": "2025-04-21",
+        "semanas_sobre_capacidad": 3,
+        "cola_max_t": 13064,
+        "dias_cola": 2.01
+      },
+      "lluvioso": {
+        "campana": 2008,
+        "acopio_t": 201522,
+        "camiones_dia_pico": 234.5,
+        "semana_pico": "2025-04-21",
+        "semanas_sobre_capacidad": 1,
+        "cola_max_t": 392,
+        "dias_cola": 0.06
       }
     }
   },
@@ -671,7 +733,7 @@
         0,
         0,
         0,
-        3,
+        2,
         6,
         1,
         0,
@@ -680,11 +742,11 @@
         0,
         0
       ],
-      "turnos_total": 10,
+      "turnos_total": 9,
       "semanas_con_turnos": [
         {
           "semana": "2025-04-14",
-          "turnos": 3
+          "turnos": 2
         },
         {
           "semana": "2025-04-21",
@@ -695,7 +757,7 @@
           "turnos": 1
         }
       ],
-      "costo_contratado_bs": 200000,
+      "costo_contratado_bs": 180000,
       "sin_redondear": {
         "silo_t": 0.0,
         "turnos": [
@@ -719,6 +781,32 @@
         "habitual": 15,
         "robusto": 0,
         "perfecto": 0
+      },
+      "explicacion": {
+        "costo_bs": 14937837,
+        "costo_un_turno_menos_bs": 14938173,
+        "costo_un_turno_mas_bs": 14940443,
+        "campanas_que_usan_turnos": 21,
+        "redondeo_hacia_arriba": {
+          "turnos": [
+            0,
+            0,
+            0,
+            0,
+            3,
+            6,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "turnos_total": 10,
+          "silo_total_t": 0,
+          "costo_bs": 14940443,
+          "costo_extra_bs": 2606
+        }
       }
     },
     "planes": {
@@ -766,9 +854,9 @@
             "flete": 11484990,
             "tarifas": 0,
             "silo": 0,
-            "turnos": 200000,
+            "turnos": 180000,
             "penalidad": 0,
-            "total": 11684990
+            "total": 11664990
           },
           "sin_atender_t": 0,
           "recibido_t": {
@@ -787,7 +875,7 @@
             0.0,
             0.0,
             0.0,
-            3.0,
+            2.0,
             6.0,
             1.0,
             0.0,
@@ -877,17 +965,17 @@
         },
         "robusto": {
           "costo_bs": {
-            "flete": 15725425,
-            "tarifas": 91309,
+            "flete": 15697122,
+            "tarifas": 171309,
             "silo": 0,
-            "turnos": 200000,
+            "turnos": 180000,
             "penalidad": 0,
-            "total": 16016734
+            "total": 16048431
           },
           "sin_atender_t": 0,
           "recibido_t": {
-            "planta": 244929,
-            "terceros": 1141
+            "planta": 243929,
+            "terceros": 2141
           },
           "silo_t": {
             "Cuatro Cañadas": 0,
@@ -901,7 +989,7 @@
             0.0,
             0.0,
             0.0,
-            3.0,
+            2.0,
             6.0,
             1.0,
             0.0,
@@ -916,10 +1004,10 @@
           "costo_bs": {
             "flete": 15757729,
             "tarifas": 0,
-            "silo": 0,
-            "turnos": 222827,
+            "silo": 7000,
+            "turnos": 220000,
             "penalidad": 0,
-            "total": 15980556
+            "total": 15984729
           },
           "sin_atender_t": 0,
           "recibido_t": {
@@ -927,7 +1015,7 @@
             "terceros": 0
           },
           "silo_t": {
-            "Cuatro Cañadas": 0,
+            "Cuatro Cañadas": 200,
             "San Julián": 0,
             "San Pedro": 0,
             "Mineros": 0,
@@ -938,16 +1026,16 @@
             0.0,
             0.0,
             0.0,
-            3.75,
+            3.0,
             6.0,
-            1.39,
+            2.0,
             0.0,
             0.0,
             0.0,
             0.0,
             0.0
           ],
-          "cola_max_t": 6500
+          "cola_max_t": 6441
         }
       },
       "lluvioso": {
@@ -994,9 +1082,9 @@
             "flete": 14669031,
             "tarifas": 0,
             "silo": 0,
-            "turnos": 200000,
+            "turnos": 180000,
             "penalidad": 0,
-            "total": 14869031
+            "total": 14849031
           },
           "sin_atender_t": 0,
           "recibido_t": {
@@ -1015,7 +1103,7 @@
             0.0,
             0.0,
             0.0,
-            3.0,
+            2.0,
             6.0,
             1.0,
             0.0,
@@ -1067,36 +1155,36 @@
     },
     "esperado_bs": {
       "habitual": 15573139,
-      "robusto": 14940443,
-      "perfecto": 14834052
+      "robusto": 14937837,
+      "perfecto": 14837033
     },
     "sin_atender_esperado_t": {
       "habitual": 5685,
       "robusto": 0,
       "perfecto": 0
     },
-    "valor_informacion_bs": 106392,
-    "ahorro_robusto_bs": 632695,
+    "valor_informacion_bs": 100804,
+    "ahorro_robusto_bs": 635302,
     "por_escenario": {
       "seco": {
-        "ahorro_robusto_bs": -200000,
-        "valor_informacion_bs": 200000
+        "ahorro_robusto_bs": -180000,
+        "valor_informacion_bs": 180000
       },
       "normal": {
-        "ahorro_robusto_bs": 1412200,
-        "valor_informacion_bs": 36178
+        "ahorro_robusto_bs": 1380503,
+        "valor_informacion_bs": 63702
       },
       "lluvioso": {
-        "ahorro_robusto_bs": -200000,
-        "valor_informacion_bs": 200000
+        "ahorro_robusto_bs": -180000,
+        "valor_informacion_bs": 180000
       }
     },
     "historia": {
       "campanas": 23,
       "promedio_bs": {
         "habitual": 15573139,
-        "robusto": 14940443,
-        "perfecto": 14834052
+        "robusto": 14937837,
+        "perfecto": 14837033
       },
       "sin_atender_promedio_t": {
         "habitual": 5685,
@@ -1131,11 +1219,11 @@
         "valor": 75,
         "valor_caso": 150,
         "silo_t": 0,
-        "turnos": 10,
+        "turnos": 9,
         "esperado_bs": {
           "habitual": 15146743,
-          "robusto": 14940443,
-          "perfecto": 14834052
+          "robusto": 14937837,
+          "perfecto": 14837033
         },
         "sin_atender_esperado_t": {
           "habitual": 5685,
@@ -1153,11 +1241,11 @@
         "valor": 300,
         "valor_caso": 150,
         "silo_t": 0,
-        "turnos": 10,
+        "turnos": 9,
         "esperado_bs": {
           "habitual": 16425931,
-          "robusto": 14940443,
-          "perfecto": 14834052
+          "robusto": 14937837,
+          "perfecto": 14837033
         },
         "sin_atender_esperado_t": {
           "habitual": 5685,
@@ -1174,12 +1262,12 @@
         "supuesto": "silo_bs_t",
         "valor": 17.5,
         "valor_caso": 35,
-        "silo_t": 9800,
+        "silo_t": 9400,
         "turnos": 0,
         "esperado_bs": {
           "habitual": 15573139,
-          "robusto": 14914914,
-          "perfecto": 14819839
+          "robusto": 14914509,
+          "perfecto": 14820704
         },
         "sin_atender_esperado_t": {
           "habitual": 5685,
@@ -1196,21 +1284,21 @@
         "supuesto": "turno_bs",
         "valor": 40000,
         "valor_caso": 20000,
-        "silo_t": 3800,
+        "silo_t": 3400,
         "turnos": 0,
         "esperado_bs": {
           "habitual": 15573139,
-          "robusto": 15021027,
-          "perfecto": 14919331
+          "robusto": 15020122,
+          "perfecto": 14920105
         },
         "sin_atender_esperado_t": {
           "habitual": 5685,
-          "robusto": 0,
+          "robusto": 7,
           "perfecto": 0
         },
         "campanas_con_sin_atender": {
           "habitual": 15,
-          "robusto": 0,
+          "robusto": 1,
           "perfecto": 0
         }
       },
@@ -1219,21 +1307,21 @@
         "valor": 0,
         "valor_caso": 500,
         "silo_t": 0,
-        "turnos": 12,
+        "turnos": 11,
         "esperado_bs": {
           "habitual": 15573139,
-          "robusto": 14970576,
-          "perfecto": 14834052
+          "robusto": 14964559,
+          "perfecto": 14837908
         },
         "sin_atender_esperado_t": {
           "habitual": 5685,
-          "robusto": 68,
+          "robusto": 161,
           "perfecto": 0
         },
         "campanas_con_sin_atender": {
           "habitual": 15,
-          "robusto": 2,
-          "perfecto": 0
+          "robusto": 4,
+          "perfecto": 2
         }
       },
       {
@@ -1241,11 +1329,11 @@
         "valor": 1000,
         "valor_caso": 500,
         "silo_t": 0,
-        "turnos": 10,
+        "turnos": 9,
         "esperado_bs": {
           "habitual": 15573139,
-          "robusto": 14940443,
-          "perfecto": 14834052
+          "robusto": 14937837,
+          "perfecto": 14837033
         },
         "sin_atender_esperado_t": {
           "habitual": 5685,
@@ -1262,21 +1350,21 @@
         "supuesto": "dias_cola",
         "valor": 0,
         "valor_caso": 1,
-        "silo_t": 1200,
+        "silo_t": 1000,
         "turnos": 13,
         "esperado_bs": {
           "habitual": 16299396,
-          "robusto": 15093460,
-          "perfecto": 14956749
+          "robusto": 15093086,
+          "perfecto": 14964317
         },
         "sin_atender_esperado_t": {
           "habitual": 10527,
-          "robusto": 0,
+          "robusto": 8,
           "perfecto": 0
         },
         "campanas_con_sin_atender": {
           "habitual": 21,
-          "robusto": 0,
+          "robusto": 1,
           "perfecto": 0
         }
       },
@@ -1285,11 +1373,11 @@
         "valor": 2,
         "valor_caso": 1,
         "silo_t": 0,
-        "turnos": 4,
+        "turnos": 2,
         "esperado_bs": {
           "habitual": 14992154,
-          "robusto": 14814015,
-          "perfecto": 14756587
+          "robusto": 14807952,
+          "perfecto": 14759059
         },
         "sin_atender_esperado_t": {
           "habitual": 1812,
@@ -1302,6 +1390,55 @@
           "perfecto": 0
         }
       }
-    ]
+    ],
+    "fuera_de_muestra": {
+      "criterio": "cada campaña decidida sin ella (modelo de rendimiento y decisión rehechos con las demás) y operada con su cosecha simulada, no con la pronosticada",
+      "n_campanas": 23,
+      "esperado_bs": {
+        "habitual": 15578865,
+        "robusto": 14978632,
+        "perfecto": 14828903
+      },
+      "sin_atender_esperado_t": {
+        "habitual": 5797,
+        "robusto": 112,
+        "perfecto": 0
+      },
+      "campanas_con_sin_atender": {
+        "habitual": [
+          2003,
+          2004,
+          2005,
+          2006,
+          2007,
+          2009,
+          2010,
+          2011,
+          2013,
+          2019,
+          2020,
+          2021,
+          2022,
+          2024
+        ],
+        "robusto": [
+          2004
+        ],
+        "perfecto": []
+      },
+      "no_alcanza": {
+        "2004": 2574
+      },
+      "ahorro_robusto_bs": 600233,
+      "valor_informacion_bs": 149728,
+      "turnos": {
+        "min": 8,
+        "max": 9
+      },
+      "silo_t": {
+        "min": 0,
+        "max": 0
+      }
+    }
   }
 }

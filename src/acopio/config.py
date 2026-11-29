@@ -104,7 +104,7 @@ class SupuestosRed:
     silo_bs_t: float = 35.0
     #: Silo bolsa que se puede alquilar en cada zona (bolsas y embolsadoras libres en la cosecha).
     silo_tope_t: float = 6_000.0
-    #: La recomendación redondea el silo hacia arriba a bolsas enteras de este tamaño.
+    #: El silo se contrata en bolsas enteras de este tamaño.
     silo_bolsa_t: float = 200.0
     #: Un turno extra es un turno nocturno en un día de recepción: personal con recargo,
     #: laboratorio y energía. Agrega menos que un turno normal porque la secadora limita.

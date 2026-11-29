@@ -527,31 +527,48 @@ def contratar(
 
     Es el programa en dos etapas con bolsas y turnos enteros, resuelto con ``milp`` (HiGHS) hasta
     probar el óptimo: ni redondeo ni una solución «casi óptima» que pueda cambiar de una
-    plataforma a otra. Suele haber varias primeras etapas con el mismo costo (un turno en una
-    semana o en la siguiente, si la cola tolerada pasa el grano de una a otra), así que se
-    resuelve una segunda vez, entre las de costo mínimo, por la que menos t·semana deja el grano
-    en cola y en silo: el mismo desempate de la segunda etapa (``resolver``).
+    plataforma a otra. Suele haber varias primeras etapas con el mismo costo, así que se desempata
+    en orden (cada criterio entre los empatados en el anterior):
+
+    1. el costo esperado;
+    2. las t·semana que el grano espera en cola y en silo, el mismo desempate de la segunda etapa
+       (``resolver``): un turno en una semana o en la siguiente puede costar lo mismo si la cola
+       pasa el grano de una a otra, pero no hace esperar lo mismo;
+    3. el orden de la lista: bolsas en las primeras zonas y turnos en las primeras semanas. Una
+       bolsa en una zona o en otra puede costar lo mismo y guardar lo mismo (el grano paga su
+       flete igual, la semana que salga); sin este paso, cada plataforma elegía una zona.
 
     ``total_turnos`` obliga a reservar exactamente esa cantidad de turnos en la campaña (para
     medir cuánto vale un turno más o uno menos).
     """
     prog = _armar(red, cosechas, pesos, None)
-    extra = []
+    fijas = []
     if total_turnos is not None:
         suma = np.zeros((1, prog.c.shape[0]))
         suma[0, prog.i_turnos] = 1.0
-        extra.append(LinearConstraint(csr_matrix(suma), total_turnos, total_turnos))
-    primera = _milp(prog, prog.c, extra)
+        fijas.append(LinearConstraint(csr_matrix(suma), total_turnos, total_turnos))
+    primera = _milp(prog, prog.c, fijas)
     if primera.status != 0:
         raise RuntimeError(f"el programa entero no se resolvió: {primera.message}")
+    orden = np.zeros_like(prog.c)
+    orden[prog.i_bolsas] = np.arange(1, prog.i_bolsas.size + 1)
+    orden[prog.i_turnos] = prog.i_bolsas.size + np.arange(1, prog.i_turnos.size + 1)
     resultado = primera
-    fila = csr_matrix(prog.c[None, :])
-    for holgura in HOLGURAS_ENTERAS:  # la más justa que el solver acepte
-        tope = float(primera.fun) + abs(float(primera.fun)) * holgura + holgura
-        segunda = _milp(prog, prog.espera, [*extra, LinearConstraint(fila, -np.inf, tope)])
-        if segunda.status == 0:
-            resultado = segunda
+    anterior, valor = prog.c, float(primera.fun)
+    for objetivo in (prog.espera, orden):
+        siguiente = None
+        for holgura in HOLGURAS_ENTERAS:  # la más justa que el solver acepte
+            tope = valor + abs(valor) * holgura + holgura
+            cota = LinearConstraint(csr_matrix(anterior[None, :]), -np.inf, tope)
+            prueba = _milp(prog, objetivo, [*fijas, cota])
+            if prueba.status == 0:
+                siguiente = prueba
+                fijas.append(cota)
+                break
+        if siguiente is None:  # el solver no acepta ni la holgura más ancha: queda el anterior
             break
+        resultado = siguiente
+        anterior, valor = objetivo, float(siguiente.fun)
     x = np.asarray(resultado.x, dtype=np.float64)
     silo = np.round(x[prog.i_bolsas]) * red.silo_bolsa_t
     turnos = np.round(x[prog.i_turnos])

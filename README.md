@@ -133,7 +133,7 @@ lluvia nov-mar ──► rendimiento ──► acopio por zona ──► llegada
 4. **Escenarios para mostrar**: la campaña más seca, la mediana y la más lluviosa por la lluvia media de las cinco zonas. Las tablas y figuras los usan; la decisión no.
 5. **Plan habitual**: todo a la planta propia; lo que pasa de 1 día de cola se va a la competencia. Es una simulación, no se optimiza.
 6. **Plan perfecto**: un programa semanal que decide cuánto manda cada zona a cada destino, cuánto guarda en silo bolsa, cuántas bolsas y turnos extra contrata (enteros) y cuánto queda sin atender, sabiendo el año. Lo que se contrata se resuelve como programa entero mixto (`scipy.optimize.milp`, HiGHS) y la operación, con eso fijo, como programa lineal (`scipy.optimize.linprog`).
-7. **Plan robusto**: el mismo programa en dos etapas sobre las 23 campañas, cada una con peso 1/23 (promedio muestral). Primero, el silo por zona y los turnos por semana, sin saber el año; después, la mejor operación de cada campaña con eso. Bolsas y turnos son enteros y el programa se resuelve hasta probar el óptimo; si dos contratos cuestan lo mismo, se elige el que menos grano deja esperando. No se usan pesos por tercil: las campañas que representan al seco y al lluvioso son las de menos soya de su tercil, así que esos pesos suponían que la planta se aprieta en el 30 % de las campañas, contra 15 de 23 en la historia.
+7. **Plan robusto**: el mismo programa en dos etapas sobre las 23 campañas, cada una con peso 1/23 (promedio muestral). Primero, el silo por zona y los turnos por semana, sin saber el año; después, la mejor operación de cada campaña con eso. Bolsas y turnos son enteros y el programa se resuelve hasta probar el óptimo; si dos contratos cuestan lo mismo, se elige el que menos grano deja esperando y, si aún empatan, el que pone bolsas y turnos en las primeras zonas y semanas de la lista. No se usan pesos por tercil: las campañas que representan al seco y al lluvioso son las de menos soya de su tercil, así que esos pesos suponían que la planta se aprieta en el 30 % de las campañas, contra 15 de 23 en la historia.
 
 El costo esperado, el valor de la información y el ahorro del robusto son promedios sobre las 23 campañas, así que no dependen de qué campaña representa cada tercil.
 
@@ -382,7 +382,8 @@ make reproducir   # build + report + export-web
 
 Todo es determinista. La semilla (20261129) fija los rendimientos simulados, y los programas se
 resuelven hasta el óptimo con un desempate explícito cuando hay varios (el que menos grano deja
-esperando), así que la solución no depende de cuál encuentra primero el solver: dos corridas dan
+esperando y, si aún empatan, el orden de la lista), así que la solución no depende de cuál
+encuentra primero el solver: dos corridas dan
 los mismos archivos, en Linux y en Windows, y la CI comprueba que las tablas y el README
 versionados son los que salen del código. `build` tarda alrededor de medio minuto: rehace la
 decisión una vez por cada campaña dejada fuera. `make lluvia` rearma `data/lluvia_scz.json` desde las respuestas guardadas;

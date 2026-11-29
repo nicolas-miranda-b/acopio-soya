@@ -405,6 +405,38 @@ def test_a_igual_costo_elige_el_que_menos_hace_esperar() -> None:
     assert costos[0] == pytest.approx(costos[1])
 
 
+def test_si_aun_empatan_gana_el_orden_de_la_lista() -> None:
+    # Dos zonas iguales (flete 1, penalidad 100) y una planta de 20 t/semana sin cola. La
+    # semana 2 llegan 30 t: 10 no entran y conviene guardarlas una semana en silo (2 Bs/t),
+    # en una bolsa de 10 t. En la zona A o en la B cuesta lo mismo y hace esperar lo mismo:
+    # el desempate por orden pone la bolsa en la primera zona de la lista.
+    planta = Destino("planta", "Planta", 0.0, 0.0, 20.0, 1, 0.0, True)
+    red = Red(
+        zonas=("A", "B"),
+        destinos=(planta,),
+        km=np.ones((2, 1)),
+        flete_bs_t=np.ones((2, 1)),
+        penalidad_bs_t=np.array([100.0, 100.0]),
+        habitual=(0, 0),
+        turnos_en=0,
+        silo_bs_t=2.0,
+        silo_tope_t=100.0,
+        silo_bolsa_t=10.0,
+        turno_bs=5.0,
+        turno_t=10.0,
+        turnos_tope=0.0,
+        dias_cola=0.0,
+    )
+    cosecha = np.array([[5.0, 15.0, 0.0], [5.0, 15.0, 0.0]])
+    contrato = contratar(red, [cosecha], [1.0])
+    assert contrato.silo.tolist() == [10, 0]
+    costos = [
+        costo_medio(red, [cosecha], np.array(silo), np.zeros(3)) for silo in ([10.0, 0], [0, 10.0])
+    ]
+    assert costos[0] == pytest.approx(costos[1])
+    assert plan_perfecto(red, cosecha).silo_contratado.tolist() == [10, 0]
+
+
 def test_redondea_hacia_arriba_a_bolsas_y_turnos_enteros() -> None:
     red = replace(red_chica(), silo_bolsa_t=200.0, silo_tope_t=6_000.0, turnos_tope=6.0)
     silo, turnos = redondear(

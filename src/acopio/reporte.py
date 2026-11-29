@@ -368,7 +368,8 @@ def _metodo(r: dict[str, Any]) -> list[str]:
         f"cada una con peso 1/{n_campanas} (promedio muestral). Primero, el silo por zona y los "
         "turnos por semana, sin saber el año; después, la mejor operación de cada campaña con "
         "eso. Bolsas y turnos son enteros y el programa se resuelve hasta probar el óptimo; "
-        "si dos contratos cuestan lo mismo, se elige el que menos grano deja esperando. "
+        "si dos contratos cuestan lo mismo, se elige el que menos grano deja esperando y, si aún "
+        "empatan, el que pone bolsas y turnos en las primeras zonas y semanas de la lista. "
         + rr.frase_pesos(r),
         "",
         "El costo esperado, el valor de la información y el ahorro del robusto son promedios "

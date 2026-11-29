@@ -277,7 +277,10 @@ deja esperar a los camiones un día no sería factible y el habitual podría sal
    primeras etapas con el mismo costo: con un día de cola tolerada, un turno en una semana o en la
    siguiente recibe lo mismo. Así que se resuelve una segunda vez, entre las de costo mínimo
    (con una tolerancia de $10^{-9}$ relativa, un centavo y medio en Bs 15 millones; si HiGHS no la
-   acepta, $10^{-7}$), minimizando las toneladas-semana en cola y en silo.
+   acepta, $10^{-7}$), minimizando las toneladas-semana en cola y en silo. Y si aún empatan (una
+   bolsa en una zona o en otra guarda lo mismo y el grano paga su flete igual), una tercera vez
+   por el orden de la lista: bolsas en las primeras zonas y turnos en las primeras semanas. Sin
+   este paso, Linux y Windows ponían la bolsa del perfecto del año normal en zonas distintas.
 2. **Segunda etapa** con la primera fija: `scipy.optimize.linprog(method="highs")`, con el mismo
    **desempate**: entre los planes de costo mínimo (la cola no cuesta, y dos semanas pueden dar
    igual), el de menos toneladas-semana en cola y en silo, con el costo fijado en su óptimo (más
@@ -370,7 +373,7 @@ cada pliegue: el por tramos gana con margen (§3).
   que perder la soya, la cola tolerada, la reserva en dos etapas según la probabilidad); que la
   decisión entera es la mejor de todas las primeras etapas posibles en un caso chico (y que
   redondear hacia arriba no lo es); que a igual costo se elige el contrato que menos hace
-  esperar; que el robusto se decide sobre las 23 campañas con peso igual, con bolsas y turnos
+  esperar, y a igual costo y espera, el primero de la lista; que el robusto se decide sobre las 23 campañas con peso igual, con bolsas y turnos
   enteros, y cuesta en promedio igual o menos que el habitual, que el continuo redondeado y que
   con un turno menos o uno más; que el perfecto cuesta igual o menos que el robusto en cada
   campaña; que la decisión no cambia si las campañas llegan en otro orden; la penalidad; la cola

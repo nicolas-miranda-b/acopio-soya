@@ -1,5 +1,7 @@
 # Pronóstico de acopio de soya
 
+[![CI](https://github.com/nicolas-miranda-b/proyecto-4/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/proyecto-4/actions/workflows/ci.yml) · **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/acopio/>
+
 **¿Cuánta soya va a llegar, en qué semanas, me alcanza la planta y qué conviene contratar antes de
 la cosecha?**
 

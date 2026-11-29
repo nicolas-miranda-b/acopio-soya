@@ -1,0 +1,519 @@
+"""Tablas y textos de la red de acopio para el README y el reporte, desde ``resumen.json``.
+
+Todo sale de la clave ``red`` del resumen (``red.resumen_red``): ninguna cifra se escribe a mano.
+Las frases que interpretan un resultado (por qué no conviene el silo, por qué tan pocos turnos)
+solo se escriben cuando el resultado las sostiene.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from typing import Any
+
+from acopio.formato import millones, monto_bs, num
+
+TITULOS = {"seco": "Seco", "normal": "Normal", "lluvioso": "Lluvioso"}
+PLANES = ("habitual", "robusto", "perfecto")
+TITULO_PLAN = {
+    "habitual": "Habitual",
+    "robusto": "Robusto (dos etapas)",
+    "perfecto": "Perfecto (sabiendo el año)",
+}
+MESES = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)  # fmt: skip
+SUPUESTO = {
+    "margen_bs_t": ("Margen de acopio", "Bs/t"),
+    "silo_bs_t": ("Silo bolsa", "Bs/t"),
+    "turno_bs": ("Turno extra", "Bs"),
+    "cupo_terceros_t_dia": ("Cupo del acopio de terceros", "t/día"),
+    "dias_cola": ("Cola tolerada", "días"),
+}
+
+
+def _fecha(iso: str) -> str:
+    dia = date.fromisoformat(iso)
+    return f"{dia.day} de {MESES[dia.month - 1]}"
+
+
+def _tabla(encabezado: list[str], filas: list[list[str]], alinear: str = "l" + "r" * 20) -> str:
+    marcas = [":--" if a == "l" else "--:" for a in alinear[: len(encabezado)]]
+    lineas = ["| " + " | ".join(encabezado) + " |", "| " + " | ".join(marcas) + " |"]
+    lineas += ["| " + " | ".join(fila) + " |" for fila in filas]
+    return "\n".join(lineas)
+
+
+def _lista(partes: list[str]) -> str:
+    """``["a", "b", "c"]`` → ``"a, b y c"``."""
+    if len(partes) <= 1:
+        return "".join(partes)
+    return ", ".join(partes[:-1]) + " y " + partes[-1]
+
+
+def _escenario(r: dict[str, Any], n: str) -> str:
+    return f"{TITULOS[n]} ({r['red']['planes'][n]['campana']})"
+
+
+def _pct(peso: float) -> str:
+    return f"{num(peso * 100)} %"
+
+
+def _semanas_turnos(red: dict[str, Any], turnos: list[int]) -> str:
+    """``[0, 0, 3, 6, 1]`` → ``"3 en la semana del 31 de marzo, 6 en la del 7 de abril y 1 …"``."""
+    inicio = date.fromisoformat(red["primera_semana"])
+    partes: list[str] = []
+    mes_anterior = 0
+    for s, t in enumerate(turnos):
+        if t <= 0:
+            continue
+        dia = inicio + timedelta(weeks=s)
+        mes = "" if dia.month == mes_anterior else f" de {MESES[dia.month - 1]}"
+        semana = "la semana" if not partes else "la"
+        partes.append(f"{t} en {semana} del {dia.day}{mes}")
+        mes_anterior = dia.month
+    return _lista(partes)
+
+
+def _silo_texto(red: dict[str, Any], silo_t: dict[str, int]) -> str:
+    total = sum(silo_t.values())
+    if total == 0:
+        return "no contratar silo bolsa"
+    bolsa = red["supuestos"]["silo_bolsa_t"]
+    zonas = _lista([f"{num(t)} t en {z}" for z, t in silo_t.items() if t > 0])
+    bolsas = num(total / bolsa)
+    return f"contratar {num(total)} t de silo bolsa ({bolsas} bolsas de {bolsa} t: {zonas})"
+
+
+def _desvio_mas_barato(red: dict[str, Any]) -> tuple[str, float]:
+    """La zona que menos cuesta mandar al tercero en vez de a la planta, y cuánto de más (Bs/t)."""
+    tarifa = next(d["tarifa_bs_t"] for d in red["destinos"] if not d["propio"])
+    extra = {
+        z["zona"]: tarifa + z["flete_bs_t"]["terceros"] - z["flete_bs_t"]["planta"]
+        for z in red["zonas"]
+    }
+    zona = min(extra, key=lambda k: extra[k])
+    return zona, extra[zona]
+
+
+def frase_decision(r: dict[str, Any]) -> str:
+    """La recomendación en una frase."""
+    red = r["red"]
+    dec = red["decision"]
+    terceros = next(d for d in red["destinos"] if not d["propio"])
+    semanas = [s for s in dec["semanas_con_turnos"] if s["turnos"] > 0]
+    if len(semanas) == 1:
+        turnos = (
+            f"reservar {dec['turnos_total']} turnos extra de recepción en la planta para la "
+            f"semana del {_fecha(semanas[0]['semana'])}"
+        )
+    elif semanas:
+        turnos = (
+            f"reservar {dec['turnos_total']} turnos extra de recepción en la planta "
+            f"({_semanas_turnos(red, dec['turnos'])})"
+        )
+    else:
+        turnos = "no reservar turnos extra"
+    return (
+        f"**Antes de la cosecha: {turnos} y {_silo_texto(red, dec['silo_t'])}.** Lo que en el pico "
+        f"no entre se manda al {terceros['nombre'][0].lower()}{terceros['nombre'][1:]}, con su "
+        f"cupo de {num(terceros['recepcion_t_dia'])} t/día a Bs {num(terceros['tarifa_bs_t'])}/t, "
+        "que se paga solo si se usa."
+    )
+
+
+def puntos_recomendacion(r: dict[str, Any]) -> list[str]:
+    """Cuánto ahorra, dónde no alcanza, por qué y cuánto vale saber el año."""
+    red = r["red"]
+    dec = red["decision"]
+    sup = red["supuestos"]
+    esperado = red["esperado_bs"]
+    planes = red["planes"]
+    normal = planes["normal"]
+    n_campanas = dec["n_campanas"]
+    cortas = dec["campanas_con_sin_atender"]
+    puntos = []
+
+    otros = [n for n in planes if n != "normal"]
+    caros = [n for n in otros if red["por_escenario"][n]["ahorro_robusto_bs"] < 0]
+    extra = ""
+    if caros:
+        costo_extra = max(-red["por_escenario"][n]["ahorro_robusto_bs"] for n in caros)
+        nombres = _lista([f"el {TITULOS[n].lower()}" for n in caros])
+        extra = (
+            f"; en {nombres} cuesta {monto_bs(costo_extra)} más: es lo que se paga por tener "
+            "la capacidad reservada sin usarla"
+        )
+    puntos.append(
+        f"- **Ahorra {monto_bs(red['ahorro_robusto_bs'])} por campaña** frente al plan habitual, "
+        f"en promedio sobre las {n_campanas} campañas "
+        f"(Bs {millones(esperado['habitual'])} millones contra {millones(esperado['robusto'])}). "
+        f"En un año como el normal ({normal['campana']}) ahorra "
+        f"{monto_bs(red['por_escenario']['normal']['ahorro_robusto_bs'])} y "
+        + (
+            "no deja soya sin atender"
+            if normal["robusto"]["sin_atender_t"] == 0
+            else f"deja {num(normal['robusto']['sin_atender_t'])} t sin atender"
+        )
+        + f", contra {num(normal['habitual']['sin_atender_t'])} t del habitual{extra}."
+    )
+
+    no_alcanza = dec["no_alcanza"]
+    habitual = f"con el habitual, {cortas['habitual']} de {n_campanas}"
+    if no_alcanza:
+        anios = _lista(list(no_alcanza))
+        toneladas = _lista([f"{num(t)} t" for t in no_alcanza.values()])
+        puntos.append(
+            f"- **No alcanza en {cortas['robusto']} de las {n_campanas} campañas** ({anios}): "
+            f"quedan {toneladas} sin atender; {habitual}."
+        )
+    else:
+        puntos.append(
+            f"- **Alcanza en las {n_campanas} campañas:** con lo contratado, ninguna queda con "
+            f"soya sin atender; {habitual} (cada campaña con su cosecha pronosticada)."
+        )
+
+    por_t = sup["turno_bs"] / sup["turno_t"]
+    zona, desvio = _desvio_mas_barato(red)
+    frecuencia = cortas["habitual"] / n_campanas
+    fracciones = [t for t in dec["sin_redondear"]["turnos"] if t > 0]
+    if dec["turnos_total"] and frecuencia * desvio > por_t:
+        redondeo = (
+            " Sin redondear, el programa pide "
+            f"{_lista([num(t, 0 if float(t).is_integer() else 2) for t in fracciones])} "
+            "turnos; se contratan enteros, hacia arriba."
+            if any(not float(t).is_integer() for t in fracciones)
+            else ""
+        )
+        puntos.append(
+            f"- **Por qué {dec['turnos_total']} turnos:** un turno reservado se paga en todas las "
+            "campañas y se usa en las que aprietan: en la historia, "
+            f"{cortas['habitual']} de {n_campanas} ({_pct(frecuencia)}). Conviene si esa "
+            "frecuencia por lo que ahorra pasa de lo que cuesta, "
+            f"Bs {num(por_t)} por tonelada recibida. La alternativa más barata, mandar la soya de "
+            f"{zona} al tercero, cuesta Bs {num(desvio)} más por tonelada: "
+            f"{num(frecuencia, 2)} × {num(desvio)} = Bs {num(frecuencia * desvio)}, sí conviene. "
+            f"El programa hace esa cuenta turno por turno y semana por semana.{redondeo}"
+        )
+    silo_turno = next(
+        (v for v in red["sensibilidad"] if v["supuesto"] == "turno_bs" and v["silo_t"] > 0), None
+    )
+    if dec["silo_total_t"] == 0 and sup["silo_bs_t"] > por_t:
+        cola = (
+            f" Con el turno a Bs {num(silo_turno['valor'])}, el robusto contrataría "
+            f"{num(silo_turno['silo_t'])} t de silo (Sensibilidad)."
+            if silo_turno
+            else ""
+        )
+        puntos.append(
+            f"- **Por qué sin silo bolsa:** el silo cuesta Bs {num(sup['silo_bs_t'])} por tonelada "
+            f"de capacidad y un turno extra recibe la tonelada por Bs {num(por_t)}; con turnos que "
+            f"alcanzan, el silo no se usa ni sabiendo el año.{cola}"
+        )
+    puntos.append(
+        f"- **Saber cómo viene el año vale {monto_bs(red['valor_informacion_bs'])} por campaña** "
+        f"(valor de la información, promedio sobre las {n_campanas} campañas): el plan perfecto "
+        f"cuesta Bs {millones(esperado['perfecto'])} millones contra "
+        f"{millones(esperado['robusto'])} del robusto. Es lo máximo que convendría pagar por un "
+        "pronóstico perfecto de la lluvia, solo para esta decisión."
+    )
+    return puntos
+
+
+def frase_pesos(r: dict[str, Any]) -> str:
+    """Por qué la decisión usa las campañas con peso igual y no pesos por tercil."""
+    red = r["red"]
+    dec = red["decision"]
+    return (
+        "No se usan pesos por tercil: las campañas que representan al seco y al lluvioso son las "
+        "de menos soya de su tercil, así que esos pesos suponían que la planta se aprieta en el "
+        f"{_pct(red['pesos_tercil']['normal'])} de las campañas, contra "
+        f"{dec['campanas_con_sin_atender']['habitual']} de {dec['n_campanas']} en la historia."
+    )
+
+
+def red_historia(r: dict[str, Any]) -> dict[str, Any]:
+    historia: dict[str, Any] = r["red"]["historia"]
+    return historia
+
+
+def tabla_planes(r: dict[str, Any]) -> str:
+    """Plan × escenario: costo total (millones de Bs) y soya sin atender (t)."""
+    red = r["red"]
+    nombres = list(red["planes"])
+    filas = []
+    for p in PLANES:
+        filas.append(
+            [
+                TITULO_PLAN[p],
+                *(
+                    f"{millones(red['planes'][n][p]['costo_bs']['total'])} · "
+                    f"{num(red['planes'][n][p]['sin_atender_t'])} t"
+                    for n in nombres
+                ),
+                f"{millones(red['esperado_bs'][p])} · {num(red['sin_atender_esperado_t'][p])} t",
+            ]
+        )
+    n_campanas = red["decision"]["n_campanas"]
+    return _tabla(
+        ["Plan", *(_escenario(r, n) for n in nombres), f"Promedio en las {n_campanas} campañas"],
+        filas,
+    )
+
+
+def tabla_contratos(r: dict[str, Any]) -> str:
+    """Lo que contrata cada plan en cada escenario."""
+    red = r["red"]
+    nombres = list(red["planes"])
+
+    def contrato(plan: dict[str, Any]) -> str:
+        turnos = sum(plan["turnos"])
+        silo = sum(plan["silo_t"].values())
+        partes = []
+        if turnos > 0:
+            partes.append(f"{num(turnos, 0 if float(turnos).is_integer() else 1)} turnos")
+        if silo > 0:
+            partes.append(f"{num(silo)} t de silo")
+        terceros = plan["recibido_t"]["terceros"]
+        if terceros > 0:
+            partes.append(f"{num(terceros)} t a terceros")
+        return " · ".join(partes) if partes else "nada"
+
+    filas = [[TITULO_PLAN[p], *(contrato(red["planes"][n][p]) for n in nombres)] for p in PLANES]
+    return _tabla(["Plan", *(_escenario(r, n) for n in nombres)], filas)
+
+
+def tabla_desglose(r: dict[str, Any], escenario: str = "normal") -> str:
+    """De dónde sale el costo de cada plan en un escenario (millones de Bs)."""
+    red = r["red"]
+    partes = [
+        ("flete", "Flete"),
+        ("tarifas", "Tarifa del tercero"),
+        ("silo", "Silo bolsa"),
+        ("turnos", "Turnos extra"),
+        ("penalidad", "Penalidad (soya sin atender)"),
+        ("total", "**Total**"),
+    ]
+    filas = [
+        [
+            texto,
+            *(millones(red["planes"][escenario][p]["costo_bs"][clave], 3) for p in PLANES),
+        ]
+        for clave, texto in partes
+    ]
+    return _tabla(["Millones de Bs", *(TITULO_PLAN[p] for p in PLANES)], filas)
+
+
+def tabla_supuestos(r: dict[str, Any]) -> str:
+    """Los supuestos de la red, con su valor y de dónde sale."""
+    red = r["red"]
+    sup = red["supuestos"]
+    planta = next(d for d in red["destinos"] if d["propio"])
+    terceros = next(d for d in red["destinos"] if not d["propio"])
+    filas = [
+        [
+            planta["nombre"],
+            f"{num(planta['recepcion_t_dia'])} t/día, {planta['dias_semana']} días por semana",
+            "La planta del pronóstico. Ubicada en el corredor agroindustrial del Norte Integrado "
+            f"({num(planta['lat'], 2)}; {num(planta['lon'], 2)}).",
+        ],
+        [
+            terceros["nombre"],
+            f"cupo de {num(terceros['recepcion_t_dia'])} t/día, {terceros['dias_semana']} días; "
+            f"Bs {num(terceros['tarifa_bs_t'])}/t recibida",
+            "El otro polo de silos de la región. En plena cosecha recibe a sus propios clientes y "
+            "le da a la empresa un cupo chico; la tarifa cubre recepción, secado y almacenaje.",
+        ],
+        [
+            "Flete",
+            f"Bs {num(sup['flete_bs_t_km'], 2)} por t·km; ruta = línea recta × "
+            f"{num(sup['rodeo'], 1)}",
+            "Camión de 28 t que vuelve vacío. El factor 1,3 cubre caminos, puentes y rodeos.",
+        ],
+        [
+            "Silo bolsa",
+            f"Bs {num(sup['silo_bs_t'])}/t de capacidad por campaña; hasta "
+            f"{num(sup['silo_tope_t'])} t por zona; bolsas de {num(sup['silo_bolsa_t'])} t",
+            "Bolsa, embolsado y extracción. El tope son las bolsas y embolsadoras libres en la "
+            "zona en plena cosecha.",
+        ],
+        [
+            "Turno extra",
+            f"Bs {num(sup['turno_bs'])} por turno; agrega {num(sup['turno_t'])} t ese día; hasta "
+            f"{sup['turnos_tope_semana']} por semana",
+            "Un turno nocturno en un día de recepción: personal con recargo, laboratorio y "
+            "energía. Agrega menos que un turno normal porque la secadora limita.",
+        ],
+        [
+            "Penalidad",
+            f"margen de Bs {num(sup['margen_bs_t'])}/t + el flete a la planta",
+            "Lo que se pierde si la soya se va a la competencia: el margen de acopio (lo que se "
+            "gana entre comprar en la zona y vender, antes del flete). Se suma el flete porque la "
+            "tonelada que no llega no lo paga: así perder soya cuesta el margen en todas las "
+            "zonas.",
+        ],
+        [
+            "Cola tolerada",
+            f"{num(sup['dias_cola'])} día de recepción "
+            f"({num(sup['dias_cola'] * planta['recepcion_t_dia'])} t en la planta)",
+            "Un camión con soya recién cosechada espera hasta un día; más que eso, el grano húmedo "
+            "se calienta y el productor entrega en otra planta.",
+        ],
+        [
+            "Escenarios de la decisión",
+            f"las {red['decision']['n_campanas']} campañas "
+            f"{red['pesos']['campanas'][0]}-{red['pesos']['campanas'][-1]}, peso "
+            f"1/{red['decision']['n_campanas']} cada una",
+            "Promedio muestral: el costo esperado es el promedio de lo que habría costado cada "
+            "campaña que ocurrió. Seco, normal y lluvioso son tres de ellas y solo se muestran.",
+        ],
+    ]
+    return _tabla(["Supuesto", "Valor", "De dónde sale"], filas, alinear="lll")
+
+
+def tabla_zonas(r: dict[str, Any]) -> str:
+    """Distancia, flete y penalidad de cada zona a cada destino."""
+    red = r["red"]
+    filas = [
+        [
+            z["zona"],
+            num(z["km"]["planta"]),
+            num(z["km"]["terceros"]),
+            num(z["flete_bs_t"]["planta"]),
+            num(z["flete_bs_t"]["terceros"]),
+            num(z["penalidad_bs_t"]),
+        ]
+        for z in red["zonas"]
+    ]
+    return _tabla(
+        [
+            "Zona",
+            "Ruta a la planta (km)",
+            "Ruta al tercero (km)",
+            "Flete a la planta (Bs/t)",
+            "Flete al tercero (Bs/t)",
+            "Penalidad (Bs/t)",
+        ],
+        filas,
+    )
+
+
+def tabla_historia(r: dict[str, Any]) -> str:
+    """Cada plan en las 23 campañas: costo medio, soya sin atender y campañas cortas."""
+    red = r["red"]
+    hist = red["historia"]
+    dec = red["decision"]
+    partes = [f"{dec['turnos_total']} turnos"] if dec["turnos_total"] else []
+    if dec["silo_total_t"]:
+        partes.append(f"{num(dec['silo_total_t'])} t de silo")
+    contratos = {
+        "habitual": "nada",
+        "robusto": " y ".join(partes) if partes else "nada",
+        "perfecto": "lo justo para cada campaña",
+    }
+    filas = []
+    for p in PLANES:
+        cortas = hist["campanas_con_sin_atender"][p]
+        detalle = f" ({_lista([str(c) for c in cortas])})" if 0 < len(cortas) <= 3 else ""
+        filas.append(
+            [
+                TITULO_PLAN[p],
+                contratos[p],
+                millones(hist["promedio_bs"][p]),
+                num(hist["sin_atender_promedio_t"][p]),
+                f"{len(cortas)} de {hist['campanas']}{detalle}",
+            ]
+        )
+    return _tabla(
+        [
+            "Plan",
+            "Contrata",
+            "Costo medio (millones de Bs)",
+            "Sin atender medio (t)",
+            "Campañas con soya sin atender",
+        ],
+        filas,
+        alinear="llrrr",
+    )
+
+
+def tabla_sensibilidad(r: dict[str, Any]) -> str:
+    """La decisión con un supuesto cambiado."""
+    red = r["red"]
+    dec = red["decision"]
+    filas = [
+        [
+            "Caso",
+            "",
+            num(dec["silo_total_t"]),
+            str(dec["turnos_total"]),
+            monto_bs(red["ahorro_robusto_bs"]),
+            monto_bs(red["valor_informacion_bs"]),
+            str(dec["campanas_con_sin_atender"]["robusto"]),
+        ]
+    ]
+
+    def valor(x: float) -> str:
+        return num(x, 0 if float(x).is_integer() else 1)
+
+    for v in red["sensibilidad"]:
+        nombre, unidad = SUPUESTO[v["supuesto"]]
+        esperado = v["esperado_bs"]
+        filas.append(
+            [
+                nombre,
+                f"{valor(v['valor_caso'])} → {valor(v['valor'])} {unidad}",
+                num(v["silo_t"]),
+                str(v["turnos"]),
+                monto_bs(esperado["habitual"] - esperado["robusto"]),
+                monto_bs(esperado["robusto"] - esperado["perfecto"]),
+                str(v["campanas_con_sin_atender"]["robusto"]),
+            ]
+        )
+    return _tabla(
+        [
+            "Supuesto",
+            "Cambio",
+            "Silo bolsa (t)",
+            "Turnos",
+            "Ahorro frente al habitual",
+            "Valor de la información",
+            f"Campañas cortas con el robusto (de {dec['n_campanas']})",
+        ],
+        filas,
+        alinear="llrrrrr",
+    )
+
+
+def frase_sensibilidad(r: dict[str, Any]) -> str:
+    """Qué supuestos mueven la decisión (dicho según lo que salió)."""
+    red = r["red"]
+    dec = red["decision"]
+    cambian = [
+        v
+        for v in red["sensibilidad"]
+        if v["turnos"] != dec["turnos_total"] or v["silo_t"] != dec["silo_total_t"]
+    ]
+    if not cambian:
+        return "Ningún supuesto de la tabla cambia lo que conviene contratar."
+    nombres = _lista(sorted({SUPUESTO[v["supuesto"]][0].lower() for v in cambian}))
+    quietos = sorted(
+        {SUPUESTO[v["supuesto"]][0].lower() for v in red["sensibilidad"]}
+        - {SUPUESTO[v["supuesto"]][0].lower() for v in cambian}
+    )
+    texto = f"Lo que conviene contratar se mueve con {nombres}"
+    if quietos:
+        texto += f"; no con {_lista(quietos)}"
+
+    def ahorro(v: dict[str, Any]) -> float:
+        e = v["esperado_bs"]
+        return float(e["habitual"] - e["robusto"])
+
+    mayor = max(red["sensibilidad"], key=lambda v: abs(ahorro(v) - red["ahorro_robusto_bs"]))
+    nombre = SUPUESTO[mayor["supuesto"]][0].lower()
+    return (
+        f"{texto}. El ahorro frente al habitual es lo que más cambia con {nombre} "
+        f"({monto_bs(red['ahorro_robusto_bs'])} en el caso, {monto_bs(ahorro(mayor))} con "
+        f"{num(mayor['valor'], 0 if float(mayor['valor']).is_integer() else 1)} "
+        f"{SUPUESTO[mayor['supuesto']][1]}): mide sobre todo la soya que el habitual deja ir."
+    )

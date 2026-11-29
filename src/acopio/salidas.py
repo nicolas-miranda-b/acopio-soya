@@ -1,0 +1,519 @@
+"""Archivos de ``outputs/``: tablas CSV y ``resumen.json``.
+
+* ``campanas.csv``: cada zona en cada campaña (lluvia real, rendimiento simulado, acopio) y la
+  predicción fuera de muestra de cada modelo;
+* ``validacion.csv``: los tres modelos, con error dentro y fuera de muestra;
+* ``validacion_por_campana.csv``: error de cada modelo en cada campaña dejada fuera;
+* ``semanas_<escenario>.csv``: llegadas, recibido y cola, semana a semana;
+* ``sensibilidad.csv``: la grilla lluvia × capacidad de cada escenario;
+* ``resumen.json``: las cifras que citan el README y el reporte;
+* la red de acopio (``red.py``): ``red_planes.csv`` (plan × escenario: costo y sin atender),
+  ``red_semanas.csv`` (uso de la capacidad semana a semana), ``red_zonas.csv`` (distancias, flete
+  y penalidad), ``red_campanas.csv`` (los planes en las 23 campañas), ``red_sensibilidad.csv``
+  (la decisión con otros supuestos) y ``red.json`` (todo junto).
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from acopio.config import DIAS_COLA_OBJETIVO, RENDIMIENTO_BASE_T_HA, SEMILLA_ACOPIO
+from acopio.modelos import PorTramos
+from acopio.pipeline import Resultado
+from acopio.pronostico import Escenario
+from acopio.red import NOMBRES_PLAN, capacidad, costo, resumen_red, uso
+from acopio.simulacion import CAIDA_HUMEDA_MM, CAIDA_SECA_MM, QUIEBRE_HUMEDO_MM, QUIEBRE_SECO_MM
+from acopio.web import cifras_pagina, exportar_web, extremos_pagina
+
+AVISO = (
+    "La lluvia es real (NASA POWER, PRECTOTCORR). Las superficies, los rendimientos, la "
+    "participación de la planta y su capacidad son simulados."
+)
+
+
+def _csv(archivo: Path, columnas: list[str], filas: list[list[Any]]) -> None:
+    archivo.parent.mkdir(parents=True, exist_ok=True)
+    with archivo.open("w", encoding="utf-8", newline="") as salida:
+        escritor = csv.writer(salida, lineterminator="\n")
+        escritor.writerow(columnas)
+        escritor.writerows(filas)
+
+
+def _clave(dias: float) -> str:
+    return f"{dias:g}"
+
+
+def escribir_campanas(resultado: Resultado, archivo: Path) -> None:
+    factores = {z.nombre: z for z in resultado.zonas}
+    modelos = list(resultado.validaciones)
+    filas = []
+    for i, r in enumerate(resultado.historia):
+        zona = factores[r.zona]
+        produccion = zona.ha * r.t_ha
+        filas.append(
+            [
+                r.zona,
+                r.campana,
+                r.mm,
+                f"{r.t_ha:.2f}",
+                f"{r.relativo:.3f}",
+                round(produccion),
+                round(produccion * resultado.planta.participacion),
+                *(f"{resultado.validaciones[m].predicciones_fuera[i]:.3f}" for m in modelos),
+            ]
+        )
+    _csv(
+        archivo,
+        [
+            "zona",
+            "campana",
+            "lluvia_nov_mar_mm",
+            "rendimiento_t_ha",
+            "rendimiento_relativo_t_ha",
+            "produccion_t",
+            "acopio_t",
+            *(f"pred_fuera_{m}_t_ha" for m in modelos),
+        ],
+        filas,
+    )
+
+
+def escribir_validacion(resultado: Resultado, archivo: Path, por_campana: Path) -> None:
+    filas = []
+    for nombre, v in resultado.validaciones.items():
+        parametros = "; ".join(f"{k}={p:.4f}" for k, p in v.modelo.parametros().items())
+        filas.append(
+            [
+                nombre,
+                v.modelo.n_parametros,
+                parametros,
+                f"{v.mae_dentro:.4f}",
+                f"{v.r2_dentro:.4f}",
+                f"{v.mae_fuera:.4f}",
+                f"{v.r2_fuera:.4f}",
+                f"{v.error_estandar:.4f}",
+                int(v is resultado.elegido),
+            ]
+        )
+    _csv(
+        archivo,
+        [
+            "modelo",
+            "n_parametros",
+            "parametros",
+            "mae_dentro_t_ha",
+            "r2_dentro",
+            "mae_fuera_t_ha",
+            "r2_fuera",
+            "error_estandar_mae_fuera",
+            "elegido",
+        ],
+        filas,
+    )
+    _csv(
+        por_campana,
+        ["modelo", "campana_fuera", "mae_t_ha"],
+        [
+            [nombre, campana, f"{error:.4f}"]
+            for nombre, v in resultado.validaciones.items()
+            for campana, error in v.mae_por_campana.items()
+        ],
+    )
+
+
+def escribir_semanas(resultado: Resultado, escenario: Escenario, archivo: Path) -> None:
+    cola = escenario.cola
+    camiones = cola.camiones_dia(resultado.planta.camion_t)
+    inicio = resultado.planta.primera_semana
+    filas = []
+    for s in range(len(cola.llegadas)):
+        filas.append(
+            [
+                s + 1,
+                (inicio + timedelta(weeks=s)).isoformat(),
+                round(float(cola.llegadas[s])),
+                round(float(cola.recibido[s])),
+                round(float(cola.cola[s])),
+                int(cola.sobre_capacidad[s]),
+                f"{camiones[s]:.1f}",
+                *(round(float(escenario.llegadas_zona[z.nombre][s])) for z in resultado.zonas),
+            ]
+        )
+    _csv(
+        archivo,
+        [
+            "semana",
+            "inicio",
+            "llegada_t",
+            "recibido_t",
+            "cola_t",
+            "sobre_capacidad",
+            "camiones_dia",
+            *(f"llegada_{z.clave}_t" for z in resultado.zonas),
+        ],
+        filas,
+    )
+
+
+def escribir_sensibilidad(resultado: Resultado, archivo: Path) -> None:
+    _csv(
+        archivo,
+        [
+            "escenario",
+            "campana",
+            "lluvia_pct",
+            "capacidad_t_dia",
+            "acopio_t",
+            "semanas_sobre_capacidad",
+            "cola_max_t",
+            "dias_cola",
+            "cola_final_t",
+            "camiones_dia_pico",
+        ],
+        [
+            [
+                f.escenario,
+                f.campana,
+                f"{f.lluvia_pct:g}",
+                f"{f.capacidad_t_dia:g}",
+                round(f.acopio_t),
+                f.semanas_sobre,
+                round(f.cola_max_t),
+                f"{f.dias_cola:.2f}",
+                round(f.cola_final_t),
+                f"{f.camiones_dia_pico:.1f}",
+            ]
+            for f in resultado.sensibilidad
+        ],
+    )
+
+
+def resumen_escenario(resultado: Resultado, e: Escenario) -> dict[str, Any]:
+    cola = e.cola
+    pico = cola.semana_pico
+    return {
+        "campana": e.campana,
+        "lluvia_total_mm": round(resultado.lluvia_total(e.campana)),
+        "lluvia_mm": {zona: round(mm) for zona, mm in e.lluvia_mm.items()},
+        "rendimiento_t_ha": {zona: round(t, 2) for zona, t in e.rendimiento_t_ha.items()},
+        "acopio_t": {zona: round(t) for zona, t in e.acopio_t.items()},
+        "produccion_total_t": round(e.produccion_total),
+        "acopio_total_t": round(e.acopio_total),
+        "semana_pico": (resultado.planta.primera_semana + timedelta(weeks=pico)).isoformat(),
+        "llegada_pico_t": round(float(cola.llegadas[pico])),
+        "camiones_dia_pico": round(float(cola.camiones_dia(resultado.planta.camion_t)[pico]), 1),
+        "semanas_sobre_capacidad": cola.semanas_sobre,
+        "semanas_con_cola": cola.semanas_con_cola,
+        "cola_max_t": round(cola.cola_max),
+        "dias_cola": round(cola.dias_cola, 2),
+        "cola_final_t": round(cola.cola_final),
+    }
+
+
+def resumen(resultado: Resultado) -> dict[str, Any]:
+    """Las cifras del proyecto, redondeadas para leer."""
+    planta = resultado.planta
+    elegido = resultado.elegido
+    tramos = resultado.validaciones["tramos"].modelo
+    if not isinstance(tramos, PorTramos):
+        raise TypeError("el modelo 'tramos' tiene que ser PorTramos")
+    cuadratico = resultado.validaciones["cuadratico"]
+    mejores = sum(
+        1
+        for c in resultado.campanas
+        if resultado.validaciones["tramos"].mae_por_campana[c] < cuadratico.mae_por_campana[c]
+    )
+    base = planta.recepcion_t_dia
+    sens_lluvia: dict[str, dict[str, int]] = {}
+    sens_capacidad: dict[str, dict[str, float]] = {}
+    for f in resultado.sensibilidad:
+        if f.capacidad_t_dia == base:
+            sens_lluvia.setdefault(f.escenario, {})[f"{f.lluvia_pct:g}"] = round(f.acopio_t)
+        if f.lluvia_pct == 0:
+            sens_capacidad.setdefault(f.escenario, {})[f"{f.capacidad_t_dia:g}"] = round(
+                f.dias_cola, 2
+            )
+    web = exportar_web(resultado)
+    extremos = extremos_pagina(web)
+    return {
+        "proyecto": "Pronóstico de acopio de soya",
+        "aviso": AVISO,
+        "semilla": SEMILLA_ACOPIO,
+        "datos": {
+            "fuente": resultado.fuente,
+            "parametro": "PRECTOTCORR",
+            "unidad": "mm/día (promedio diario del mes), multiplicado por los días del mes",
+            "comunidad": "AG",
+            "campanas": [resultado.campanas[0], resultado.campanas[-1]],
+            "n_campanas": len(resultado.campanas),
+            "n_filas": len(resultado.historia),
+        },
+        "zonas": [
+            {
+                "zona": z.nombre,
+                "lat": z.lat,
+                "lon": z.lon,
+                "ha": z.ha,
+                "factor": z.factor,
+                "atraso_semanas": z.atraso,
+            }
+            for z in resultado.zonas
+        ],
+        "planta": {
+            "participacion": planta.participacion,
+            "recepcion_t_dia": planta.recepcion_t_dia,
+            "dias_semana": planta.dias_semana,
+            "capacidad_semana_t": planta.capacidad_semana,
+            "camion_t": planta.camion_t,
+            "primera_semana": planta.primera_semana.isoformat(),
+            "lugar": planta.lugar,
+            "lat": planta.lat,
+            "lon": planta.lon,
+        },
+        "modelos": {
+            nombre: {
+                "n_parametros": v.modelo.n_parametros,
+                "parametros": {k: round(p, 4) for k, p in v.modelo.parametros().items()},
+                "mae_dentro_t_ha": round(v.mae_dentro, 3),
+                "r2_dentro": round(v.r2_dentro, 3),
+                "mae_fuera_t_ha": round(v.mae_fuera, 3),
+                "r2_fuera": round(v.r2_fuera, 3),
+                "error_estandar_t_ha": round(v.error_estandar, 3),
+            }
+            for nombre, v in resultado.validaciones.items()
+        },
+        "modelo_elegido": {
+            "modelo": elegido.nombre,
+            "motivo": resultado.motivo,
+            "campanas_tramos_mejor_que_cuadratico": mejores,
+        },
+        "respuesta_simulada_contra_estimada": {
+            "quiebre_seco_mm": [QUIEBRE_SECO_MM, round(tramos.quiebre_seco * 1000)],
+            "quiebre_humedo_mm": [QUIEBRE_HUMEDO_MM, round(tramos.quiebre_humedo * 1000)],
+            "meseta_t_ha": [RENDIMIENTO_BASE_T_HA, round(tramos.nivel, 2)],
+            "pendiente_seca_t_ha_cada_100_mm": [
+                round(RENDIMIENTO_BASE_T_HA / CAIDA_SECA_MM * 100, 3),
+                round(tramos.pendiente_seca / 10, 3),
+            ],
+            "pendiente_humeda_t_ha_cada_100_mm": [
+                round(-RENDIMIENTO_BASE_T_HA / CAIDA_HUMEDA_MM * 100, 3),
+                round(tramos.pendiente_humeda / 10, 3),
+            ],
+        },
+        "escenarios": {
+            nombre: resumen_escenario(resultado, e) for nombre, e in resultado.escenarios.items()
+        },
+        "capacidad_minima_t_dia": {
+            nombre: {_clave(d): cap for d, cap in caps.items()}
+            for nombre, caps in resultado.capacidad_minima.items()
+        },
+        "capacidad_minima_todos_t_dia": {
+            _clave(d): max(caps[d] for caps in resultado.capacidad_minima.values())
+            for d in DIAS_COLA_OBJETIVO
+        },
+        "sensibilidad": {
+            "acopio_t_segun_lluvia_pct": sens_lluvia,
+            "dias_cola_segun_capacidad_t_dia": sens_capacidad,
+        },
+        "pagina": {
+            "modelo": "cuadratico",
+            "nota": "Lo que muestra la demo web con el JSON de export-web (modelo cuadrático).",
+            "escenarios": {
+                nombre: cifras_pagina(web, campana) for nombre, campana in extremos.items()
+            },
+            "escenarios_tramos": {
+                nombre: cifras_pagina(web, campana, modelo="tramos")
+                for nombre, campana in extremos.items()
+            },
+        },
+        "red": resumen_red(resultado.red_calculada, planta.primera_semana, detalle=False),
+    }
+
+
+def escribir_red(resultado: Resultado, carpeta: Path) -> list[Path]:
+    """Las tablas de la red de acopio y ``red.json``."""
+    r = resultado.red_calculada
+    red = r.red
+    inicio = resultado.planta.primera_semana
+    planes, semanas = [], []
+    for nombre in r.campanas_escenario:
+        for plan in NOMBRES_PLAN:
+            p = r.planes[plan][nombre]
+            c = costo(p, red)
+            recibido = p.recibido.sum(axis=1)
+            planes.append(
+                [
+                    nombre,
+                    r.campanas_escenario[nombre],
+                    plan,
+                    round(c.total),
+                    round(c.flete),
+                    round(c.tarifas),
+                    round(c.silo),
+                    round(c.turnos),
+                    round(c.penalidad),
+                    *(round(float(t)) for t in recibido),
+                    round(p.total_sin_atender),
+                    round(float(p.silo_contratado.sum())),
+                    f"{float(p.turnos.sum()):.2f}",
+                ]
+            )
+            columnas = uso(p, red)
+            cap = capacidad(p, red)
+            for s in range(len(p.turnos)):
+                semanas.append(
+                    [
+                        nombre,
+                        plan,
+                        s + 1,
+                        (inicio + timedelta(weeks=s)).isoformat(),
+                        *(round(float(columnas[k][s])) for k in columnas if k != "turnos"),
+                        f"{float(p.turnos[s]):.2f}",
+                        *(round(float(cap[d, s])) for d in range(len(red.destinos))),
+                    ]
+                )
+    escritos = [carpeta / f"red_{n}.csv" for n in ("planes", "semanas", "zonas")]
+    _csv(
+        escritos[0],
+        [
+            "escenario",
+            "campana",
+            "plan",
+            "costo_total_bs",
+            "flete_bs",
+            "tarifas_bs",
+            "silo_bs",
+            "turnos_bs",
+            "penalidad_bs",
+            *(f"recibido_{d.clave}_t" for d in red.destinos),
+            "sin_atender_t",
+            "silo_contratado_t",
+            "turnos",
+        ],
+        planes,
+    )
+    claves = [k for k in uso(r.planes["habitual"]["normal"], red) if k != "turnos"]
+    _csv(
+        escritos[1],
+        [
+            "escenario",
+            "plan",
+            "semana",
+            "inicio",
+            *claves,
+            "turnos",
+            *(f"tope_{d.clave}_t" for d in red.destinos),
+        ],
+        semanas,
+    )
+    _csv(
+        escritos[2],
+        [
+            "zona",
+            "destino_habitual",
+            *(f"km_{d.clave}" for d in red.destinos),
+            *(f"flete_{d.clave}_bs_t" for d in red.destinos),
+            "penalidad_bs_t",
+            "silo_tope_t",
+            "silo_robusto_t",
+        ],
+        [
+            [
+                z,
+                red.destinos[red.habitual[i]].clave,
+                *(f"{float(km):.1f}" for km in red.km[i]),
+                *(f"{float(f):.2f}" for f in red.flete_bs_t[i]),
+                f"{float(red.penalidad_bs_t[i]):.2f}",
+                round(red.silo_tope_t),
+                round(float(r.robusto.silo[i])),
+            ]
+            for i, z in enumerate(red.zonas)
+        ],
+    )
+    planes_historia = list(r.historia[0].costo) if r.historia else []
+    archivo = carpeta / "red_campanas.csv"
+    _csv(
+        archivo,
+        [
+            "campana",
+            "tercil",
+            "acopio_t",
+            *(f"costo_{p}_bs" for p in planes_historia),
+            *(f"sin_atender_{p}_t" for p in planes_historia),
+        ],
+        [
+            [
+                f.campana,
+                f.tercil,
+                round(f.acopio_t),
+                *(round(f.costo[p]) for p in planes_historia),
+                *(round(f.sin_atender[p]) for p in planes_historia),
+            ]
+            for f in r.historia
+        ],
+    )
+    escritos.append(archivo)
+    archivo = carpeta / "red_sensibilidad.csv"
+    _csv(
+        archivo,
+        [
+            "supuesto",
+            "valor",
+            "valor_caso",
+            "silo_robusto_t",
+            "turnos_robusto",
+            *(f"costo_promedio_{p}_bs" for p in NOMBRES_PLAN),
+            *(f"sin_atender_promedio_{p}_t" for p in NOMBRES_PLAN),
+            *(f"campanas_sin_atender_{p}" for p in NOMBRES_PLAN),
+        ],
+        [
+            [
+                v.campo,
+                f"{v.valor:g}",
+                f"{v.base:g}",
+                round(v.silo_t),
+                round(v.turnos),
+                *(round(v.costo_esperado[p]) for p in NOMBRES_PLAN),
+                *(round(v.sin_atender[p]) for p in NOMBRES_PLAN),
+                *(v.campanas_cortas[p] for p in NOMBRES_PLAN),
+            ]
+            for v in r.variantes
+        ],
+    )
+    escritos.append(archivo)
+    archivo = carpeta / "red.json"
+    archivo.write_text(
+        json.dumps(resumen_red(r, inicio, detalle=True), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    escritos.append(archivo)
+    return escritos
+
+
+def escribir_todo(resultado: Resultado, carpeta: Path) -> list[Path]:
+    """Escribe todas las salidas de ``build`` y devuelve las rutas."""
+    carpeta.mkdir(parents=True, exist_ok=True)
+    escritos = [
+        carpeta / "campanas.csv",
+        carpeta / "validacion.csv",
+        carpeta / "validacion_por_campana.csv",
+    ]
+    escribir_campanas(resultado, escritos[0])
+    escribir_validacion(resultado, escritos[1], escritos[2])
+    for nombre, escenario in resultado.escenarios.items():
+        archivo = carpeta / f"semanas_{nombre}.csv"
+        escribir_semanas(resultado, escenario, archivo)
+        escritos.append(archivo)
+    escribir_sensibilidad(resultado, carpeta / "sensibilidad.csv")
+    escritos.append(carpeta / "sensibilidad.csv")
+    escritos += escribir_red(resultado, carpeta)
+    archivo = carpeta / "resumen.json"
+    archivo.write_text(
+        json.dumps(resumen(resultado), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    escritos.append(archivo)
+    return escritos

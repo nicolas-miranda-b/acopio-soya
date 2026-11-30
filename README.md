@@ -1,6 +1,6 @@
 # Pronóstico de acopio de soya
 
-[![CI](https://github.com/nicolas-miranda-b/proyecto-4/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/proyecto-4/actions/workflows/ci.yml) · **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/acopio/>
+[![CI](https://github.com/nicolas-miranda-b/acopio-soya/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/acopio-soya/actions/workflows/ci.yml) · **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/acopio/>
 
 **¿Cuánta soya va a llegar, en qué semanas, me alcanza la planta y qué conviene contratar antes de
 la cosecha?**
@@ -27,7 +27,7 @@ la cosecha?**
 > figure in this README comes from `make reproducir`.
 
 **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/acopio/> ·
-**Código:** <https://github.com/nicolas-miranda-b/proyecto-4>
+**Código:** <https://github.com/nicolas-miranda-b/acopio-soya>
 
 ## Recorrido de 3 minutos
 
@@ -364,8 +364,8 @@ Python 3.12. No hace falta internet: la lluvia y las respuestas crudas de NASA P
 `data/`.
 
 ```bash
-git clone https://github.com/nicolas-miranda-b/proyecto-4
-cd proyecto-4
+git clone https://github.com/nicolas-miranda-b/acopio-soya
+cd acopio-soya
 python3.12 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 make check        # ruff (lint y formato), mypy estricto sobre src y tests, pytest

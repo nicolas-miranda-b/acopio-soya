@@ -34,8 +34,8 @@ dev = [
 acopio = "acopio.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/nicolas-miranda-b/proyecto-4"
-Repository = "https://github.com/nicolas-miranda-b/proyecto-4"
+Homepage = "https://github.com/nicolas-miranda-b/acopio-soya"
+Repository = "https://github.com/nicolas-miranda-b/acopio-soya"
 "Demo interactiva" = "https://nicolas-miranda-b.github.io/proyectos/acopio/"
 
 [tool.setuptools.packages.find]

@@ -28,7 +28,7 @@ COMUNIDAD = "AG"
 FUENTE = "NASA POWER (PRECTOTCORR)"
 INICIO, FIN = 2001, 2024
 #: Cómo se presenta el cliente ante la API: el nombre del repo y dónde está.
-AGENTE = "proyecto-4/1.1 (+https://github.com/nicolas-miranda-b/proyecto-4)"
+AGENTE = "acopio-soya/1.1 (+https://github.com/nicolas-miranda-b/acopio-soya)"
 
 #: Recibe una URL y devuelve el cuerpo de la respuesta.
 Descargador = Callable[[str], bytes]

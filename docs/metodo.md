@@ -348,7 +348,126 @@ cuánto cambia lo contratado de una campaña a otra. No es una prueba en el tiem
 $\omega$ se usan también las campañas posteriores. La familia del modelo no se vuelve a elegir en
 cada pliegue: el por tramos gana con margen (§3).
 
-## 11. Lo que comprueban las pruebas · `tests/`
+## 11. Pronóstico probabilístico · `probabilistico.py`
+
+El pronóstico de §4 es un número por campaña. Para contratar antes de la cosecha importa la
+distribución en el momento de decidir. Para cada campaña $t$, dejándola fuera:
+
+1. el modelo elegido (§3) se ajusta sin $t$: $\hat y^{(-t)}$;
+2. los **errores** del modelo en las otras campañas $c \neq t$, por zona y juntos (las cinco zonas
+   de un verano comparten el clima): $e_{z,c} = y_{z,c} - \hat y^{(-t,-c)}(x_{z,c})$, con un
+   modelo ajustado **sin $c$ y sin $t$** (validación anidada: el error de $c$ también es fuera de
+   muestra y $t$ no entra en ninguno);
+3. las **lluvias posibles** según el momento $m$:
+   - al sembrar (octubre): $L^{(c)}_z = L_{z,c}$, la de cada otra campaña;
+   - en enero: $L^{(c)}_z = L^{\text{nov-dic}}_{z,t} + L^{\text{ene-mar}}_{z,c}$: lo que ya llovió
+     de $t$ y lo que falta según cada otra campaña;
+   - al cosechar: $L_z = L_{z,t}$, la de la campaña (sin incertidumbre de lluvia);
+4. cada miembro es una lluvia con un error:
+   $\tilde y_z = \text{clip}\big(\hat y^{(-t)}(L^{(c)}_z/1000) + e_{z,c'},\ 0{,}3,\ 3{,}4\big)$, y de
+   ahí el acopio por zona y semana como en §4 y §5. Con 22 × 22 miembros (22 al cosechar), cada
+   uno con el mismo peso. No hay azar: el ensamble es una lista fija.
+
+La **línea base** es la climatología: lo que llegó (la cosecha simulada) en cada una de las otras
+22 campañas, sin modelo.
+
+**Puntajes**, contra lo que llegó $y$ (la cosecha simulada de $t$, con su ruido):
+
+- Cuantiles del ensamble con pesos $w_i$: el menor valor con $F(v) \ge p$, sin interpolar.
+- CRPS: $\text{CRPS} = \sum_i w_i |x_i - y| - \tfrac12 \sum_{i,j} w_i w_j |x_i - x_j|$, con la
+  segunda suma en $O(n \log n)$ ordenando:
+  $\sum_{i,j} w_i w_j |x_i - x_j| = 2 \sum_i w_i x_i (2 C_{i-1} + w_i - 1)$, $C$ el peso acumulado.
+  Habilidad: $1 - \overline{\text{CRPS}}_m / \overline{\text{CRPS}}_\text{clima}$.
+- Cobertura del intervalo central $\alpha$ (50, 80 y 90 %): en cuántas campañas (y en cuántas
+  campaña × semana) $y$ cae entre los cuantiles $(1-\alpha)/2$ y $(1+\alpha)/2$. Con 23 campañas,
+  un pronóstico calibrado cubre $k \sim \text{Binomial}(23, \alpha)$: se informa la banda del 90 %.
+- PIT: $\sum_i w_i [x_i < y] + \tfrac12 \sum_i w_i [x_i = y]$.
+
+**El Niño.** Con el ONI de agosto a octubre del año anterior (NOAA, `oni.py`), cada campaña análoga
+pesa $\exp\!\big(-\tfrac12 ((\text{ONI}_c - \text{ONI}_t)/h)^2\big)$ con $h = 0{,}5$ °C, fijado
+antes de mirar el resultado y no ajustado. Se informa con los mismos puntajes.
+
+**Rapidez.** El paso 2 ajusta el modelo por tramos $23 \times 22$ veces. `modelos.TramosAnidados`
+arma una vez el diseño de todos los pares de quiebres y guarda por campaña las sumas $X^\top X$,
+$X^\top y$ e $y^\top y$; sin unas campañas, cada suma es la de las que quedan, la grilla es la que
+usaría el ajuste completo con esos datos y el par elegido se reajusta con `lstsq`. Da los mismos
+quiebres que `ajustar_tramos` (lo prueba `tests/test_probabilistico.py`).
+
+**Qué no hace.** La lluvia posible son las 22 campañas que ocurrieron, no un generador de clima:
+las colas quedan cortas. La curva de llegada es fija, así que la incertidumbre de cada semana es la
+del total repartida con la misma curva y la cobertura semanal no es independiente de la del total.
+
+## 12. La fila hora por hora · `camiones.py`, `hora_a_hora.py`
+
+La red (§9 y §10) es semanal: tolera $\bar W = N\,C$ toneladas de cola al cierre de cada semana y
+supone que el grano llega parejo. Aquí se simula la recepción **hora por hora** con lo que cada plan
+manda a la planta cada semana.
+
+**Llegadas.** Las toneladas de la semana se vuelven $n_s = \text{round}(Q_s / 28)$ camiones. Cada
+réplica sortea, para cada semana, pesos de los días $1 + v\,(2u - 1)$ con $u \sim U(0,1)$ y
+$v = 0{,}3$, y cada camión cae en la celda día × hora con probabilidad proporcional al peso del día
+por el perfil de la hora (`SupuestosCamiones.perfil_llegada`: más de tarde). Solo se sortean
+uniformes (`numpy.random.Generator` con semilla por campaña).
+
+**Recepción**, una hora por vez, con la fila guardada por antigüedad $a = 0, \dots, P-1$ horas
+($P = 24$, la paciencia):
+
+1. llegan los camiones de la hora ($a = 0$);
+2. a las 22 h se decide la noche: se trabaja un turno extra si queda al menos un camión en la fila
+   y a la semana le quedan turnos de los reservados; el ritmo es $C/16$ t/h de 6 a 22 h y
+   $T/8$ t/h de noche con turno (0 sin turno);
+3. se descarga hasta el ritmo, **primero lo más antiguo** (FIFO):
+   $\text{sale}_a = \min\!\big(q_a,\ \max(0,\ \rho - \sum_{a' > a} q_{a'})\big)$;
+4. lo que llegó a $a = P-1$ sin descargar se va: **sin atender**; el resto envejece una hora.
+
+Al final se siguen 48 h sin llegadas. La espera de lo descargado es su antigüedad (horas enteras).
+Todas las toneladas son múltiplos de 0,25 (28; 406,25; 125), así que las sumas son exactas y no
+dependen del procesador. Se conserva el grano: llegado = descargado + sin atender, réplica por
+réplica.
+
+**Costo revisado.** Una tonelada que llega a la planta y se va de la fila no paga el flete a la
+planta y paga la penalidad, que es el margen más ese flete (§9): cuesta $m$ de más. Con $U^h$ lo
+perdido hora por hora (media de las réplicas):
+
+$$
+\text{costo revisado} = \text{costo semanal} + m\,\big(U^h - U^\text{sem}\,[\text{habitual}]\big)
+$$
+
+(en el habitual, cuya pérdida semanal es la misma fila, se descuenta para no contarla dos veces).
+
+**Reglas comparadas.** El programa en dos etapas (§10) con la cola tolerada al cierre de la
+semana en $N \in \{0;\ 0{,}5;\ 1;\ 2\}$ días: cada una decide con las 23 campañas y se evalúa hora
+por hora en esas mismas campañas (50 réplicas por campaña). La de menor costo revisado se vuelve a
+probar **fuera de muestra** (§10, `prueba_fuera.py`): cada campaña decidida sin ella con esa regla,
+operada con su cosecha simulada y pasada por la simulación, contra el programa del caso y el
+habitual con las mismas réplicas.
+
+**Validación.** Con el plan habitual, la simulación y la cuenta semanal deben perder del mismo
+orden (tienen topes de cola distintos: un día de recepción al cierre de la semana contra 24 h de
+reloj por camión). Las pruebas comprueban además la conservación, que sin llegadas no pasa nada,
+que poca soya de día no espera, que sin recepción todo se va al día, que más turnos nunca pierden
+más y que simular solo o en lote da lo mismo.
+
+**Qué no hace.** No optimiza hora por hora: compara reglas del programa semanal. No hay balanzas,
+caladores ni fosas por separado, ni prioridades; la paciencia es la misma para todos; el perfil de
+llegada, la variación entre días y el ritmo nocturno son supuestos. La espera no se cobra (solo lo
+que se va).
+
+## 13. Cuántos turnos y cuándo decidir · `red.py`, `prueba_fuera.py`
+
+**Costo según los turnos** (`red.curva_turnos`): para $K = 0, \dots, 16$, el programa entero de
+§10 con la restricción $\sum_s r_s = K$ (bolsas libres), sin desempate porque solo importa el
+costo, que es único. El mínimo es la decisión del caso; $K \pm 1$ coinciden con `red.explicar`.
+
+**Decidir en enero** (`prueba_fuera.lluvia_en_enero`): para cada campaña $t$ dejada fuera, la
+misma decisión de §10 pero con las otras campañas pronosticadas con la lluvia de noviembre y
+diciembre de $t$ y la de enero a marzo de cada una (el ensamble «enero» de §11 sin el error del
+modelo, igual que la decisión del caso). Se opera con la cosecha simulada de $t$. El **valor de
+esperar** es la diferencia de costo medio entre decidir en octubre y en enero: lo máximo que
+convendría pagar de más por reservar los turnos tarde. No supone que en enero haya turnos
+disponibles ni que cuesten lo mismo.
+
+## 14. Lo que comprueban las pruebas · `tests/`
 
 - conservación semana a semana (lo que llega = lo recibido + la cola) en 40 casos al azar y en los
   tres escenarios;
@@ -381,4 +500,12 @@ cada pliegue: el por tramos gana con margen (§3).
 - fuera de muestra (`tests/test_prueba_fuera.py`): una fila por campaña, la campaña dejada fuera
   no entra en su decisión (cambiar sus rendimientos no cambia lo contratado), la cosecha simulada
   es la de `campanas.csv`, el perfecto no cuesta más que el robusto ni que el habitual, y el
-  resumen cuadra con las filas.
+  resumen cuadra con las filas;
+- pronóstico probabilístico (`tests/test_probabilistico.py`): cuantiles, CRPS contra la cuenta de
+  pares, PIT; el ensamble sin error es el pronóstico puntual; la campaña pronosticada no entra en
+  su ensamble (cambiar sus rendimientos no lo cambia); `TramosAnidados` da los mismos quiebres que
+  el ajuste completo; el ONI guardado se lee, se rechaza un archivo ajeno y no se sale a la red;
+- la fila hora por hora y lo que se decide con ella (`tests/test_camiones.py`): los casos de §12,
+  que la regla del caso es la decisión publicada, que la elegida es la de menor costo revisado,
+  que la curva de turnos tiene el mínimo en la decisión y coincide con `red.explicar`, y la lluvia
+  de enero.

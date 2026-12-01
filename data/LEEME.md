@@ -1,6 +1,6 @@
 # Datos
 
-Lo único real de este proyecto es la lluvia. Todo lo demás (superficies, rendimientos,
+Lo único real de este proyecto es el clima: la lluvia y el índice de El Niño. Todo lo demás (superficies, rendimientos,
 participación de la planta y su capacidad, y los costos y topes de la red de acopio) es simulado
 y vive en `src/acopio/config.py`.
 
@@ -66,3 +66,24 @@ o más zonas, cambiar `INICIO`, `FIN` en ese módulo o `ZONAS` en `src/acopio/co
 
 Las respuestas de `nasa_power/` se bajaron el 29 de noviembre de 2026 y coinciden mes a mes con
 `lluvia_scz.json`, que es la misma lluvia que usa la demo web.
+
+## El Niño: índice ONI de la NOAA
+
+| Archivo | Qué es |
+|---|---|
+| `noaa/oni.ascii.txt` | El Índice Oceánico de El Niño (ONI) tal como lo publica la NOAA: temporada de tres meses (`DJF` … `NDJ`), año, temperatura del mar en Niño 3.4 y su anomalía (°C), desde 1950. |
+
+- **Fuente:** NOAA Climate Prediction Center, <https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt>
+  (anomalías respecto de períodos base de 30 años que se mueven cada 5, sobre ERSST.v5).
+- **Licencia:** dato del gobierno de los Estados Unidos, de dominio público. Se cita como
+  *NOAA Climate Prediction Center, Oceanic Niño Index (ONI), ERSST.v5.*
+- **Qué se usa:** la temporada `ASO` (agosto a octubre) del año anterior a cada cosecha, la que
+  ya está publicada cuando se siembra (`src/acopio/oni.py`).
+- **Cuándo se bajó:** el 1 de diciembre de 2026. La NOAA revisa los valores recientes cuando
+  actualiza la serie de temperatura del mar: la copia guardada es la que usa el cálculo, y las
+  pruebas no salen a la red.
+
+```bash
+make oni                                  # lee la copia guardada (o la baja si no está)
+python -m acopio bajar-oni --refrescar    # la vuelve a pedir a la NOAA
+```

@@ -414,7 +414,7 @@ Esperar a enero vale **Bs 25 mil por campaña**, de los Bs 150 mil que valdría 
 - **Semanas, y después horas.** El programa decide con semanas; la fila hora por hora es una
   revisión, no parte del programa: las reglas que compara son las del mismo programa con otra
   cola tolerada, no la mejor decisión posible hora por hora. El perfil de llegada en el día, la
-  variación entre días (±30 %), la paciencia de 24 h y el ritmo nocturno son supuestos; la planta
+  variación entre días, la paciencia en la fila y el ritmo nocturno son supuestos; la planta
   es un solo ritmo, sin balanzas ni fosas por separado. Lo que se contrata es entero (bolsas de
   200 t y turnos); la operación semanal admite fracciones de tonelada. Con turnos enteros hay
   contratos distintos con el mismo costo: el programa elige el que menos grano deja esperando,

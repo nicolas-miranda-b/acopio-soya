@@ -477,7 +477,7 @@ def cola_horaria(resultado: Resultado, archivo: Path) -> Path:
             fig,
             f"Hora por hora, los {num(float(h.turnos_mostrados['robusto'].sum()))} turnos del caso "
             f"pierden {num(robusto.sin_atender_medio_t)} t en el año normal; con "
-            f"{num(float(h.turnos_mostrados['revisado'].sum()))}, "
+            f"{num(float(h.turnos_mostrados['revisado'].sum()))} turnos, "
             f"{num(revisado.sin_atender_medio_t)} t",
             f"{s.replicas} réplicas con llegadas sorteadas (más de tarde, días de ±"
             f"{num(s.variacion_diaria * 100)} %); la planta descarga "

@@ -683,14 +683,15 @@ def escribir_nuevo(resultado: Resultado, carpeta: Path) -> list[Path]:
         ]
 
         def fila(
-            muestra: str, plan: str, dias: str, silo: float, turnos: float, e: Any
+            muestra: str, plan: str, dias: str, silo: float | None, turnos: float | None, e: Any
         ) -> list[Any]:
+            # Fuera de muestra lo contratado cambia de una campaña a otra: queda en blanco.
             return [
                 muestra,
                 plan,
                 dias,
-                round(silo),
-                round(turnos),
+                "" if silo is None else round(silo),
+                "" if turnos is None else round(turnos),
                 round(e.costo_semanal_medio),
                 round(e.costo_medio),
                 round(float(e.sin_atender_semanal.mean())),
@@ -711,7 +712,10 @@ def escribir_nuevo(resultado: Resultado, carpeta: Path) -> list[Path]:
             )
             for g in h.reglas
         ]
-        filas += [fila("fuera", n, "", 0, 0, e) for n, e in resultado.fuera_horaria.items()]
+        dias_fuera = {"robusto": f"{h.caso:g}", "revisado": f"{h.elegida:g}"}
+        for n, ev in resultado.fuera_horaria.items():
+            nada = 0.0 if n == "habitual" else None
+            filas.append(fila("fuera", n, dias_fuera.get(n, ""), nada, nada, ev))
         _csv(archivo, columnas, filas)
         escritos.append(archivo)
         archivo = carpeta / "camiones_fila.csv"

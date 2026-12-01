@@ -14,6 +14,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from acopio import reporte_nuevo as rn
 from acopio import reporte_red as rr
 from acopio.formato import miles_t, millones, num, pct
 
@@ -288,7 +289,7 @@ def _datos_y_licencias(r: dict[str, Any]) -> list[str]:
     return [
         "## Datos y licencias",
         "",
-        "Tres clases de cifras, que no valen lo mismo:",
+        "Las cifras no valen todas lo mismo: el clima es real, el resto es simulado o supuesto.",
         "",
         _tabla(
             ["", "Qué es", "Origen y licencia"],
@@ -300,6 +301,14 @@ def _datos_y_licencias(r: dict[str, Any]) -> list[str]:
                     f"**Real.** {datos['fuente']}, comunidad {datos['comunidad']}, reanálisis "
                     "MERRA-2 corregido ([`data/LEEME.md`](data/LEEME.md)). Uso libre citando la "
                     "fuente.",
+                ],
+                [
+                    "**El Niño observado**",
+                    "Índice Oceánico de El Niño (ONI), anomalía de la temperatura del mar en "
+                    "Niño 3.4, de agosto a octubre de cada año.",
+                    "**Real.** NOAA Climate Prediction Center, ERSST.v5 "
+                    "([`data/noaa/oni.ascii.txt`](data/noaa/oni.ascii.txt)). Dominio público "
+                    "(gobierno de los Estados Unidos).",
                 ],
                 [
                     "**Volúmenes simulados**",
@@ -318,6 +327,13 @@ def _datos_y_licencias(r: dict[str, Any]) -> list[str]:
                     "**Supuestos** con nombre (tabla de Método). El ahorro es lo que da el "
                     "modelo con esos supuestos en campañas que ocurrieron, no un ahorro medido.",
                 ],
+                [
+                    "**Camiones simulados**",
+                    "Hora de llegada en el día, variación entre días, paciencia en la fila y "
+                    "ritmo de descarga de día y de noche.",
+                    "**Supuestos** ([`config.SupuestosCamiones`](src/acopio/config.py)); las "
+                    "llegadas se sortean con semilla fija.",
+                ],
             ],
             alinear="lll",
         ),
@@ -326,7 +342,8 @@ def _datos_y_licencias(r: dict[str, Any]) -> list[str]:
         f"semanas de 2025 desde el lunes {fecha(planta['primera_semana'])}.",
         "",
         "Lluvia: *These data were obtained from the NASA Langley Research Center (LaRC) POWER "
-        "Project funded through the NASA Earth Science/Applied Science Program.* Código bajo "
+        "Project funded through the NASA Earth Science/Applied Science Program.* El Niño: "
+        "*NOAA Climate Prediction Center, Oceanic Niño Index (ONI), ERSST.v5.* Código bajo "
         "licencia MIT ([`LICENSE`](LICENSE)).",
         "",
         "![Lluvia de noviembre a marzo por zona y campaña, con los escenarios marcados]"
@@ -535,6 +552,7 @@ def _recomendacion(r: dict[str, Any]) -> list[str]:
     return [
         "## Recomendación",
         "",
+        *([rn.aviso_revision(r), ""] if "cola_horaria" in r else []),
         rr.frase_decision(r),
         "",
         *rr.puntos_recomendacion(r),
@@ -585,12 +603,24 @@ def bloque_readme(r: dict[str, Any]) -> str:
 
 
 def actualizar_readme(readme: Path, r: dict[str, Any]) -> bool:
-    """Reemplaza el bloque de resultados. Devuelve si el archivo cambió."""
+    """Reemplaza los bloques de resultados. Devuelve si el archivo cambió.
+
+    El bloque ``cifras`` es obligatorio; los de la portada y de los métodos nuevos
+    (``reporte_nuevo``) se reemplazan si están.
+    """
     texto = readme.read_text(encoding="utf-8")
     patron = re.compile(re.escape(INICIO) + ".*?" + re.escape(FIN), re.DOTALL)
     if not patron.search(texto):
         raise ValueError(f"{readme} no tiene el bloque {INICIO} … {FIN}")
     nuevo = patron.sub(lambda _m: bloque_readme(r), texto)
+    if "cola_horaria" in r:
+        for (inicio, fin), texto_bloque in (
+            (rn.PORTADA, rn.bloque_portada(r)),
+            (rn.NUEVO, rn.bloque_nuevo(r)),
+        ):
+            hallado = re.search(re.escape(inicio) + ".*?" + re.escape(fin), nuevo, re.DOTALL)
+            if hallado:
+                nuevo = nuevo[: hallado.start()] + texto_bloque + nuevo[hallado.end() :]
     if nuevo != texto:
         readme.write_text(nuevo, encoding="utf-8", newline="\n")
     return nuevo != texto
@@ -717,5 +747,6 @@ def reporte_md(r: dict[str, Any], img: str = "../docs/img") -> str:
             "",
             tabla_pagina(r),
             "",
+            *([rn.secciones_nuevas(r, img), ""] if "cola_horaria" in r else []),
         ]
     )

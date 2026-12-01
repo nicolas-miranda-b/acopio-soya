@@ -380,5 +380,6 @@ def resumen_horario(
         for n, sim in rev.mostrados.items():
             resumen_sim = _simulacion_dict(sim, s)
             resumen_sim.pop("espera_hist")
+            resumen_sim.pop("fila_camiones", None)
             datos["mostrados"][n].update(resumen_sim)
     return datos

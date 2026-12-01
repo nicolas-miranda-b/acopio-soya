@@ -118,3 +118,23 @@ def test_actualizar_readme_es_idempotente(tmp_path: Path, resultado: Resultado) 
     cifras = resumen(resultado)
     assert actualizar_readme(readme, cifras) is True
     assert actualizar_readme(readme, cifras) is False
+
+
+def test_actualizar_readme_llena_la_portada_y_lo_nuevo(
+    tmp_path: Path, resultado: Resultado
+) -> None:
+    from acopio.reporte_nuevo import NUEVO, PORTADA
+
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        f"# T\n\n{PORTADA[0]}\nviejo\n{PORTADA[1]}\n\n{INICIO}\n{FIN}\n\n{NUEVO[0]}\n{NUEVO[1]}\n",
+        encoding="utf-8",
+    )
+    assert actualizar_readme(readme, resumen(resultado)) is True
+    texto = readme.read_text(encoding="utf-8")
+    assert "viejo" not in texto
+    assert "**La decisión: antes de la cosecha, reservar" in texto
+    for seccion in ("## Pronóstico probabilístico", "## La fila hora por hora", "### Galería"):
+        assert seccion in texto
+    assert texto.index(PORTADA[1]) < texto.index(INICIO) < texto.index(NUEVO[0])
+    assert "\r\n" not in readme.read_bytes().decode("utf-8")

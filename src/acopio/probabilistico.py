@@ -49,6 +49,7 @@ from typing import Any
 
 import numpy as np
 import numpy.typing as npt
+from scipy.stats import binom
 
 from acopio.config import LIMITES_RENDIMIENTO, Planta, Zona
 from acopio.lluvia import MESES_ENERO, MESES_LLENADO, lluvia_meses
@@ -372,6 +373,11 @@ def resumen_probabilistico(
         "intervalos": list(INTERVALOS),
         "capacidad_semana_t": _t(p.capacidad_semana),
         "calibracion": calibracion(p),
+        # Cuántas campañas cubriría un pronóstico perfectamente calibrado, 90 % de las veces.
+        "azar_90": {
+            f"{i:g}": [int(binom.ppf(0.05, len(p.filas), i)), int(binom.ppf(0.95, len(p.filas), i))]
+            for i in INTERVALOS
+        },
         "oni": {
             "fuente": "NOAA CPC, Oceanic Niño Index (ONI)",
             "temporada": "ASO del año anterior a la cosecha",

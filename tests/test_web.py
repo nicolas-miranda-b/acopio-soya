@@ -187,3 +187,13 @@ def test_cli_export_web_falla_si_cambian_las_claves(tmp_path: Path) -> None:
         ]
     )
     assert codigo == 1
+
+
+def test_lo_nuevo_de_red_va_al_final(resultado: Resultado) -> None:
+    from acopio.web import CLAVES_RED_NUEVAS, CLAVES_RED_WEB
+
+    red = exportar_web(resultado)["red"]
+    assert list(red) == [*[c for c in CLAVES_RED_WEB if c in red], *CLAVES_RED_NUEVAS]
+    curva = red["costo_por_turnos"]
+    assert len(curva["turnos"]) == len(curva["costo_bs"])
+    assert curva["minimo"] == red["decision"]["turnos_total"]

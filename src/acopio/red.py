@@ -798,6 +798,17 @@ class Explicacion:
 
 
 @dataclass(frozen=True)
+class Alternativa:
+    """Otra forma de decidir una campaña dejada fuera, operada con lo que de verdad cosechó."""
+
+    costo: float  # Bs, la operación semanal
+    sin_atender: float  # t, la operación semanal
+    silo_t: float
+    turnos: Vector = field(repr=False)  # por semana
+    llegada_planta: Vector = field(repr=False)  # t por semana que el plan manda a la planta
+
+
+@dataclass(frozen=True)
 class FilaFuera:
     """Una campaña decidida sin ella y operada con lo que de verdad cosechó."""
 
@@ -808,6 +819,13 @@ class FilaFuera:
     turnos: float
     costo: dict[str, float]  # plan -> Bs, con la cosecha de la campaña
     sin_atender: dict[str, float]  # plan -> t
+    #: Lo que hace falta para pasar la campaña por la simulación hora por hora: t por semana que
+    #: llegan a la planta (habitual: toda la cosecha) y los turnos por semana del robusto.
+    llegada_planta: dict[str, Vector] = field(default_factory=dict, repr=False)
+    turnos_semana: Vector | None = field(default=None, repr=False)
+    #: Otras decisiones de la misma campaña: «enero» (con noviembre y diciembre conocidos) y
+    #: «revisado» (la regla elegida hora por hora), si se pidieron.
+    alternativas: dict[str, Alternativa] = field(default_factory=dict, repr=False)
 
 
 @dataclass(frozen=True)
@@ -961,6 +979,35 @@ def explicar(red: Red, cosechas: Mapping[str, Vector], robusto: Robusto) -> Expl
         arriba_turnos=turnos_r,
         costo_arriba=costo_medio(red, lista, silo_r, turnos_r),
     )
+
+
+def costo_con_turnos(
+    red: Red, cosechas: Sequence[npt.NDArray[np.float64]], total_turnos: int
+) -> float:
+    """El menor costo medio con exactamente ``total_turnos`` turnos (bolsas libres, enteras).
+
+    Solo el costo: un programa entero sin desempate (el óptimo es único aunque el contrato que lo
+    logra no lo sea).
+    """
+    prog = _armar(red, cosechas, [1 / len(cosechas)] * len(cosechas), None)
+    suma = np.zeros((1, prog.c.shape[0]))
+    suma[0, prog.i_turnos] = 1.0
+    fija = LinearConstraint(csr_matrix(suma), total_turnos, total_turnos)
+    resultado = _milp(prog, prog.c, [fija])
+    if resultado.status != 0:
+        raise RuntimeError(f"el programa entero no se resolvió: {resultado.message}")
+    return float(resultado.fun)
+
+
+def curva_turnos(
+    red: Red, cosechas: Sequence[npt.NDArray[np.float64]], hasta: int
+) -> dict[int, float]:
+    """Costo medio por campaña según cuántos turnos se reservan, de 0 a ``hasta``.
+
+    Cada punto es la mejor decisión entera con esa cantidad de turnos (el reparto entre semanas y
+    las bolsas de silo se eligen solos). El mínimo de la curva es la decisión del caso.
+    """
+    return {k: costo_con_turnos(red, cosechas, k) for k in range(hasta + 1)}
 
 
 def calcular_red(

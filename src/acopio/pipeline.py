@@ -23,18 +23,30 @@ from acopio.config import (
     PLANTA,
     PRIMERA_CAMPANA,
     SEMILLA_ACOPIO,
+    SUPUESTOS_CAMIONES,
     SUPUESTOS_RED,
     ULTIMA_CAMPANA,
     ZONAS,
     AcopioTerceros,
     Planta,
+    SupuestosCamiones,
     SupuestosRed,
     Zona,
+)
+from acopio.hora_a_hora import (
+    Evaluacion,
+    RevisionHoraria,
+    evaluar_llegadas,
+    red_con_cola,
+    revisar,
 )
 from acopio.llegada import curva_zona
 from acopio.lluvia import campanas_completas, lluvia_campana
 from acopio.modelos import AJUSTADORES, Validacion, elegir, validar
 from acopio.nasa_power import FUENTE, cargar_lluvia
+from acopio.oni import obtener as obtener_oni
+from acopio.oni import por_campana as oni_por_campana
+from acopio.probabilistico import Probabilistico, pronosticar_probabilistico
 from acopio.pronostico import (
     Escenario,
     FilaSensibilidad,
@@ -44,10 +56,13 @@ from acopio.pronostico import (
     sensibilidad,
 )
 from acopio.prueba_fuera import probar_fuera
-from acopio.red import ResultadoRed, calcular_red
+from acopio.red import FilaFuera, PruebaFuera, Red, ResultadoRed, calcular_red, curva_turnos
 from acopio.simulacion import Registro, ReglaSimulada, simular_historia
 
 Vector = npt.NDArray[np.float64]
+
+#: La curva de costo según los turnos reservados va de 0 a este número.
+HASTA_TURNOS = 16
 
 
 @dataclass(frozen=True)
@@ -73,6 +88,16 @@ class Resultado:
     #: separar lo que dice la lluvia de lo que agrega el modelo estimado).
     acopio_regla: dict[str, dict[float, float]] = field(default_factory=dict)
     red: ResultadoRed | None = field(default=None, repr=False)
+    #: Pronóstico probabilístico de cada campaña dejada fuera (``probabilistico.py``).
+    probabilistico: Probabilistico | None = field(default=None, repr=False)
+    #: El índice de El Niño (ASO del año anterior) de cada campaña, si está el archivo de la NOAA.
+    oni: dict[int, float] = field(default_factory=dict)
+    #: Costo medio por campaña (modelo semanal) según cuántos turnos se reservan.
+    curva_turnos: dict[int, float] = field(default_factory=dict)
+    #: La decisión revisada hora por hora (``hora_a_hora.py``).
+    horaria: RevisionHoraria | None = field(default=None, repr=False)
+    #: Fuera de muestra, hora por hora: habitual, robusto y revisado (``hora_a_hora.Evaluacion``).
+    fuera_horaria: dict[str, Evaluacion] = field(default_factory=dict, repr=False)
 
     @property
     def red_calculada(self) -> ResultadoRed:
@@ -102,9 +127,15 @@ def calcular(
     planta: Planta = PLANTA,
     terceros: AcopioTerceros = ACOPIO_TERCEROS,
     supuestos_red: SupuestosRed = SUPUESTOS_RED,
+    supuestos_camiones: SupuestosCamiones = SUPUESTOS_CAMIONES,
     semilla: int = SEMILLA_ACOPIO,
+    archivo_oni: Path | None = None,
 ) -> Resultado:
-    """Corre el método completo."""
+    """Corre el método completo.
+
+    El índice de El Niño se lee de ``archivo_oni`` (por defecto ``noaa/oni.ascii.txt`` junto al
+    archivo de lluvia); si no está, el pronóstico probabilístico se hace sin él.
+    """
     mensual = cargar_lluvia(archivo_lluvia)
     disponibles = campanas_completas(mensual)
     campanas = [c for c in range(PRIMERA_CAMPANA, ULTIMA_CAMPANA + 1) if c in disponibles]
@@ -175,6 +206,39 @@ def calcular(
         modelo=elegido.modelo,
         curvas=curvas,
     )
+    ruta_oni = (
+        archivo_lluvia.parent / "noaa" / "oni.ascii.txt" if archivo_oni is None else archivo_oni
+    )
+    oni = oni_por_campana(obtener_oni(ruta_oni), campanas) if ruta_oni.exists() else {}
+    probabilistico = pronosticar_probabilistico(
+        ajustador=AJUSTADORES[elegido.nombre],
+        x=x,
+        y=y,
+        grupos=grupos,
+        historia=historia,
+        zonas=zonas,
+        planta=planta,
+        curvas=curvas,
+        lluvia=lluvia,
+        mensual=mensual,
+        campanas=campanas,
+        oni=oni or None,
+    )
+    cosechas = {int(c): p.cosecha for c, p in red.robusto.planes.items()}
+    curva = curva_turnos(red.red, list(cosechas.values()), HASTA_TURNOS)
+    horaria = revisar(
+        zonas=zonas,
+        planta=planta,
+        terceros=terceros,
+        supuestos=supuestos_red,
+        s=supuestos_camiones,
+        cosechas=cosechas,
+        robusto={int(c): p for c, p in red.robusto.planes.items()},
+        silo_caso=red.robusto.silo,
+        turnos_caso=red.robusto.turnos,
+        campana_mostrada=elegidas["normal"],
+    )
+    red_revisada = red_con_cola(zonas, planta, terceros, supuestos_red, horaria.elegida)
     fuera = probar_fuera(
         ajustador=AJUSTADORES[elegido.nombre],
         x=x,
@@ -187,8 +251,11 @@ def calcular(
         curvas=curvas,
         lluvia=lluvia,
         campanas=campanas,
+        mensual=mensual,
+        red_revisada=red_revisada,
     )
     red = replace(red, fuera=fuera)
+    fuera_horaria = evaluar_fuera_horaria(fuera, red.red, red_revisada, supuestos_camiones)
     return Resultado(
         fuente=FUENTE,
         zonas=zonas,
@@ -207,4 +274,60 @@ def calcular(
         capacidad_minima=minima,
         acopio_regla=acopio_regla,
         red=red,
+        probabilistico=probabilistico,
+        oni=oni,
+        curva_turnos=curva,
+        horaria=horaria,
+        fuera_horaria=fuera_horaria,
     )
+
+
+def _turnos(f: FilaFuera) -> Vector:
+    if f.turnos_semana is None:
+        raise ValueError(f"la campaña {f.campana} no guardó los turnos de su decisión")
+    return f.turnos_semana
+
+
+def evaluar_fuera_horaria(
+    fuera: PruebaFuera, red: Red, red_revisada: Red, s: SupuestosCamiones
+) -> dict[str, Evaluacion]:
+    """Las campañas dejadas fuera, hora por hora: habitual, robusto (el caso) y revisado."""
+    evaluacion = replace(s, replicas=s.replicas_evaluacion)
+    filas = fuera.filas
+    campanas = [f.campana for f in filas]
+    sin_turnos = [np.zeros_like(f.llegada_planta["habitual"]) for f in filas]
+    resultado = {
+        "habitual": evaluar_llegadas(
+            red,
+            campanas,
+            [f.llegada_planta["habitual"] for f in filas],
+            sin_turnos,
+            [f.costo["habitual"] for f in filas],
+            [f.sin_atender["habitual"] for f in filas],
+            evaluacion,
+            habitual=True,
+        ),
+        "robusto": evaluar_llegadas(
+            red,
+            campanas,
+            [f.llegada_planta["robusto"] for f in filas],
+            [_turnos(f) for f in filas],
+            [f.costo["robusto"] for f in filas],
+            [f.sin_atender["robusto"] for f in filas],
+            evaluacion,
+            habitual=False,
+        ),
+    }
+    if all("revisado" in f.alternativas for f in filas):
+        alt = [f.alternativas["revisado"] for f in filas]
+        resultado["revisado"] = evaluar_llegadas(
+            red_revisada,
+            campanas,
+            [a.llegada_planta for a in alt],
+            [a.turnos for a in alt],
+            [a.costo for a in alt],
+            [a.sin_atender for a in alt],
+            evaluacion,
+            habitual=False,
+        )
+    return resultado

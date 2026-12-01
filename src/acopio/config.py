@@ -121,6 +121,40 @@ class SupuestosRed:
 
 SUPUESTOS_RED = SupuestosRed()
 
+
+@dataclass(frozen=True)
+class SupuestosCamiones:
+    """La recepción hora por hora (``camiones.py``). Todos son **supuestos**, como los de la red.
+
+    El ritmo de la planta es el mismo de la red (6.500 t en el día, 1.000 t más con un turno
+    nocturno); lo nuevo es cómo se reparten las llegadas dentro de la semana y la paciencia.
+    """
+
+    camion_t: float = 28.0
+    dias_semana: int = 6  # días de recepción; el domingo no se cosecha ni se recibe
+    recepcion_t_dia: float = 6_500.0  # lo que la planta descarga en su horario normal
+    #: Horario normal de recepción (de 6 a 22 h); fuera de él solo se descarga con turno extra.
+    horas_recepcion: tuple[int, int] = (6, 22)
+    turno_t: float = 1_000.0  # lo que agrega un turno nocturno (de 22 a 6 h)
+    #: Peso de cada hora del día en las llegadas (0 h … 23 h): los camiones salen de la chacra
+    #: después de cosechar con el rocío ya seco, así que llegan sobre todo de tarde y al anochecer.
+    perfil_llegada: tuple[float, ...] = (
+        0.2, 0.2, 0.1, 0.1, 0.1, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0, 1.1,
+        1.2, 1.4, 1.6, 1.8, 1.9, 1.9, 1.8, 1.6, 1.3, 1.0, 0.6, 0.4,
+    )  # fmt: skip
+    #: Cuánto cambia la llegada de un día a otro dentro de la semana: pesos uniformes 1 ± 0,3
+    #: (lluvias que frenan la cosecha, cosechadoras que se mueven de chacra).
+    variacion_diaria: float = 0.3
+    paciencia_h: int = 24  # el camión que espera un día sin descargar se va (cola tolerada)
+    horas_vaciado: int = 48  # al terminar la campaña, horas sin llegadas para vaciar la fila
+    replicas: int = 200  # para mostrar un año
+    #: Réplicas por campaña al evaluar reglas en las 23 campañas (todas en un solo lote).
+    replicas_evaluacion: int = 50
+    semilla: int = SEMILLA + 2
+
+
+SUPUESTOS_CAMIONES = SupuestosCamiones()
+
 #: Campañas con los cinco meses completos (nov-mar) en los datos 2001-2024.
 PRIMERA_CAMPANA = 2002
 ULTIMA_CAMPANA = 2024

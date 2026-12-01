@@ -22,7 +22,7 @@ muestra y, si uno más simple queda a menos de un error estándar de él, se pre
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import ClassVar, Protocol
 
@@ -153,6 +153,64 @@ def ajustar_tramos(x: Vector, y: Vector, paso: float = 0.01, minimo_por_lado: in
     return PorTramos(float(c[0]), float(c[1]), float(c[2]), float(k1[mejor]), float(k2[mejor]))
 
 
+class TramosAnidados:
+    """El mismo ajuste por tramos, rehecho rápido dejando fuera campañas enteras.
+
+    La validación anidada del pronóstico probabilístico ajusta el modelo cientos de veces, cada
+    vez sin una o dos campañas. Armar el diseño de todos los pares de quiebres es lo que cuesta, así
+    que se arma una vez con todos los datos y se guardan, por campaña y par, las sumas
+    ``XᵀX``, ``Xᵀy`` e ``yᵀy``. Sin unas campañas, cada suma es la de las que quedan; la grilla es
+    la que usaría ``ajustar_tramos`` con esos datos (el quinto valor de cada lado), y el par elegido
+    se vuelve a ajustar con ``lstsq`` como allí.
+    """
+
+    def __init__(
+        self,
+        x: Vector,
+        y: Vector,
+        grupos: npt.NDArray[np.int_],
+        paso: float = 0.01,
+        minimo_por_lado: int = 5,
+    ) -> None:
+        self.x, self.y, self.grupos = x, y, grupos
+        self.paso, self.minimo = paso, minimo_por_lado
+        ordenados = np.sort(x)
+        desde, hasta = ordenados[minimo_por_lado - 1], ordenados[-minimo_por_lado]
+        grilla = np.round(np.arange(np.ceil(desde / paso) * paso, hasta + 1e-9, paso), 6)
+        k1, k2 = np.meshgrid(grilla, grilla, indexing="ij")
+        validos = k1 <= k2
+        self.k1, self.k2 = k1[validos], k2[validos]
+        seca = np.minimum(x[None, :] - self.k1[:, None], 0)
+        humeda = np.maximum(x[None, :] - self.k2[:, None], 0)
+        diseno = np.stack([np.ones_like(seca), seca, humeda], axis=2)
+        self.campanas = [int(g) for g in np.unique(grupos)]
+        filas = [np.flatnonzero(grupos == g) for g in self.campanas]
+        self.xtx = np.array([np.einsum("pni,pnj->pij", diseno[:, f], diseno[:, f]) for f in filas])
+        self.xty = np.array([np.einsum("pni,n->pi", diseno[:, f], y[f]) for f in filas])
+        self.yty = np.array([float(y[f] @ y[f]) for f in filas])
+
+    def ajustar_sin(self, fuera: Iterable[int]) -> PorTramos:
+        """El modelo por tramos ajustado sin las campañas ``fuera``."""
+        excluidas = set(fuera)
+        quedan = np.array([c not in excluidas for c in self.campanas])
+        filas = ~np.isin(self.grupos, list(excluidas))
+        x, y = self.x[filas], self.y[filas]
+        ordenados = np.sort(x)
+        desde, hasta = ordenados[self.minimo - 1], ordenados[-self.minimo]
+        inicio = round(float(np.ceil(desde / self.paso) * self.paso), 6)
+        pares = (self.k1 >= inicio - 1e-9) & (self.k2 <= hasta + 1e-9)
+        a = self.xtx[quedan].sum(axis=0)[pares]
+        b = self.xty[quedan].sum(axis=0)[pares]
+        coef = np.linalg.solve(a, b[:, :, None])[:, :, 0]  # 3 × 3 con datos a cada lado
+        sce = self.yty[quedan].sum() - 2 * np.einsum("pi,pi->p", coef, b)
+        sce = sce + np.einsum("pi,pij,pj->p", coef, a, coef)
+        mejor = int(np.argmin(sce))
+        k1, k2 = float(self.k1[pares][mejor]), float(self.k2[pares][mejor])
+        final = np.column_stack([np.ones_like(x), np.minimum(x - k1, 0), np.maximum(x - k2, 0)])
+        c, *_ = np.linalg.lstsq(final, y, rcond=None)
+        return PorTramos(float(c[0]), float(c[1]), float(c[2]), k1, k2)
+
+
 Ajustador = Callable[[Vector, Vector], Modelo]
 
 #: Del más simple al más complejo.
@@ -161,6 +219,20 @@ AJUSTADORES: dict[str, Ajustador] = {
     "cuadratico": ajustar_cuadratico,
     "tramos": ajustar_tramos,
 }
+
+
+def ajustador_sin(
+    ajustador: Ajustador, x: Vector, y: Vector, grupos: npt.NDArray[np.int_]
+) -> Callable[[Iterable[int]], Modelo]:
+    """Ajusta ``ajustador`` sin unas campañas; para el por tramos, con ``TramosAnidados``."""
+    if ajustador is ajustar_tramos:
+        return TramosAnidados(x, y, grupos).ajustar_sin
+
+    def ajustar(fuera: Iterable[int]) -> Modelo:
+        quedan = ~np.isin(grupos, list(fuera))
+        return ajustador(x[quedan], y[quedan])
+
+    return ajustar
 
 
 def mae(y: Vector, pred: Vector) -> float:

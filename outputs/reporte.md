@@ -185,3 +185,68 @@ Lo que muestra la demo web con el JSON de export-web: calcula con `modelo_tramos
 | Seco (2016) | 186 mil t / 187 mil t | 0 / 0 | 0,0 / 0,0 | 192 mil t · 0,0 días |
 | Normal (2021) | 246 mil t / 246 mil t | 3 / 3 | 2,7 / 2,7 | 238 mil t · 2,0 días |
 | Lluvioso (2008) | 213 mil t / 213 mil t | 1 / 1 | 0,4 / 0,4 | 202 mil t · 0,1 días |
+
+## Pronóstico probabilístico del acopio
+
+El pronóstico de la planta es un número por campaña; para contratar antes de la cosecha hace falta saber **qué tan seguro** es en el momento de decidir. Para cada campaña dejada fuera se arma un ensamble: el modelo por tramos ajustado sin ella, cada lluvia posible (la de las otras campañas, zona por zona) y cada error del modelo en las otras campañas (validación anidada: el error de cada una, con un modelo que tampoco la vio). Al sembrar no se sabe nada de la lluvia; en enero ya llovieron noviembre y diciembre; al cosechar se sabe toda. La línea base es la climatología: lo que llegó en las otras campañas, sin modelo. Acopio de la campaña, 23 campañas dejadas fuera:
+
+| Momento | CRPS medio (t) | Habilidad | Cubre 50 · 80 · 90 % (de 23) | Ancho del 80 % (t) |
+| :-- | --: | --: | --: | --: |
+| Climatología: lo que llegó otros años (línea base) | 12.885 | — | 11 · 17 · 19 | 51.571 |
+| Al sembrar (octubre) | 12.756 | 1 % | 12 · 19 · 20 | 55.887 |
+| Al sembrar, pesando por El Niño | 12.494 | 3 % | 11 · 20 · 20 | 48.752 |
+| En enero (nov. y dic. conocidos) | 10.830 | 16 % | 10 · 16 · 20 | 54.489 |
+| En enero, pesando por El Niño | 11.848 | 8 % | 9 · 16 · 19 | 51.623 |
+| Al cosechar (lluvia conocida) | 4.539 | 65 % | 11 · 18 · 19 | 21.048 |
+
+- **Calibrado:** el intervalo del 80 % cubre lo que llegó en 19, 16 y 18 de 23 campañas (al sembrar, en enero, al cosechar); con 23 campañas, un pronóstico bien calibrado cubriría entre 15 y 21 (90 % de las veces).
+- **Al sembrar no le gana a la climatología** (habilidad 1 %): sin saber la lluvia, el modelo no agrega nada. **En enero gana 16 %** y **al cosechar 65 %**: la banda del 80 % pasa de 55.887 t a 21.048 t.
+- Pesar las campañas análogas por su parecido en El Niño (ONI de agosto a octubre, núcleo gaussiano de 0,5 °C fijado de antemano) mueve la habilidad de 1 a 3 % al sembrar y de 16 a 8 % en enero: con 23 campañas y una correlación débil entre El Niño y la lluvia de estas zonas, **no mejora el pronóstico de forma que se sostenga**, así que la decisión no lo usa.
+
+![El acopio semanal de la campaña normal en abanico, en tres momentos](../docs/img/abanico.png)
+
+![Cobertura de los intervalos y CRPS de cada momento, con y sin El Niño](../docs/img/calibracion.png)
+
+## La fila hora por hora
+
+La red se planifica por semana y tolera hasta un día de cola al cierre de cada semana. Dentro de la semana, los camiones llegan amontonados: más de tarde, unos días más que otros (±30 %). Una simulación de eventos discretos recorre la campaña hora por hora con 50 sorteos por campaña: camiones de 28 t, la planta descarga 6.500 t de 6 a 22 h y 1.000 t de noche si hay fila y quedan turnos reservados esa semana, y el camión que espera 24 h sin descargar se va. Lo que se va cuesta el margen (Bs 150/t) de más. Reglas del programa con distinta cola tolerada, en las 23 campañas con su cosecha pronosticada:
+
+| Regla | Contrata | Costo semanal (millones de Bs) | Costo revisado hora por hora | Soya que se va (t) | Espera media (h) |
+| :-- | --: | --: | --: | --: | --: |
+| Habitual (nada contratado) | — | 15,57 | 15,76 | 6.938 | 7,5 |
+| Cola tolerada de 0 días | 13 turnos + 1.000 t de silo | 15,09 | 15,10 | 68 | 3,3 |
+| **Cola tolerada de medio día (elegida)** | 12 turnos | 15,00 | 15,06 | 357 | 4,4 |
+| Cola tolerada de 1 día (el caso) | 9 turnos | 14,94 | 15,16 | 1.466 | 5,2 |
+| Cola tolerada de 2 días | 2 turnos | 14,81 | 15,61 | 5.336 | 6,7 |
+
+- **Validación de la cuenta semanal:** con el plan habitual, la simulación pierde 6.938 t por campaña y la cuenta semanal 5.685 t: el mismo orden con reglas de cola distintas (un día de recepción al cierre de la semana contra un día de reloj por camión).
+- **Lo que no ve:** con los 9 turnos del caso, la cuenta semanal no pierde nada y la simulación pierde 1.466 t por campaña: el programa deja la planta justa al cierre de cada semana, y los camiones de la tarde de los días fuertes esperan más de 24 h. Con medio día de cola el programa reserva 12 turnos (3 en la semana del 14 de abril, 6 en la del 21 de abril y 3 en la del 28 de abril) y cuesta Bs 101 mil menos por campaña una vez cobrado lo que se va de la fila.
+- **Elegida dentro de muestra, probada fuera:** la regla se eligió entre cuatro con las mismas campañas. Por eso se repite la prueba dejando cada campaña fuera (decidida sin ella, operada con su cosecha simulada y revisada hora por hora):
+
+| Plan | Costo semanal (millones de Bs) | Costo revisado | Sin atender, cuenta semanal (t) | Sin atender hora por hora (t) | Espera media (h) | Espera 12 h o más |
+| :-- | --: | --: | --: | --: | --: | --: |
+| Habitual | 15,58 | 15,77 | 5.797 | 7.101 | 7,5 | 32 % |
+| Programa semanal (cola de 1 día) | 14,98 | 15,20 | 112 | 1.620 | 5,0 | 20 % |
+| Revisado (cola de medio día) | 15,05 | 15,10 | 134 | 461 | 4,2 | 16 % |
+
+Fuera de muestra, la regla revisada ahorra **Bs 107 mil por campaña** frente al programa semanal del caso. En el año normal (2021), con 200 sorteos: lo de siempre pierde 12.702 t, los 9 turnos 3.212 t y los 12 turnos, 574 t; la espera media baja de 10,1 h a 6,7 h.
+
+![La fila en la balanza hora por hora en el año normal y cuánto espera un camión](../docs/img/cola_horaria.png)
+
+## Cuántos turnos y cuándo decidir
+
+**Costo según los turnos** (cuenta semanal, la mejor decisión entera con cada cantidad): el mínimo está en 9 turnos, pero la curva es plana: de 5 a 11 turnos el costo medio no se aparta más de Bs 20 mil por campaña del mínimo. Por eso la revisión hora por hora, que la cuenta semanal no ve, decide la cantidad.
+
+![Costo medio según los turnos reservados, semanal y revisado hora por hora](../docs/img/costo_turnos.png)
+
+**Decidir en enero.** La misma decisión, dejando cada campaña fuera, pero tomada en enero con la lluvia de noviembre y diciembre ya caída (las otras campañas aportan su enero a marzo):
+
+| Cuándo se decide | Costo medio (millones de Bs) | Sin atender medio (t) |
+| :-- | --: | --: |
+| En octubre (el caso) | 14,98 | 112 |
+| En enero | 14,95 | 112 |
+| Sabiendo el año (perfecto) | 14,83 | 0 |
+
+Esperar a enero vale **Bs 25 mil por campaña**, de los Bs 150 mil que valdría saber el año: si reservar en enero encareciera los turnos en más que eso por campaña, conviene reservarlos antes. Los turnos que se habrían reservado en enero van de 1 a 10 según la campaña.
+
+![Costo de más contra saber el año: decidir en octubre o en enero](../docs/img/decidir_cuando.png)

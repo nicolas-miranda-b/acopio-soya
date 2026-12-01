@@ -3,46 +3,80 @@
 [![CI](https://github.com/nicolas-miranda-b/acopio-soya/actions/workflows/ci.yml/badge.svg)](https://github.com/nicolas-miranda-b/acopio-soya/actions/workflows/ci.yml) · **Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/acopio/>
 
 **¿Cuánta soya va a llegar, en qué semanas, me alcanza la planta y qué conviene contratar antes de
-la cosecha?**
+la cosecha?** Una planta acopiadora de Santa Cruz (Bolivia), simulada, frente a la lluvia real de
+23 veranos.
+
+<!-- cifras-portada:inicio -->
+<!-- Este bloque lo escribe `make reproducir` (python -m acopio report) desde outputs/resumen.json. No lo edites a mano. -->
+
+**La decisión: antes de la cosecha, reservar 12 turnos extra de recepción (3 en la semana del 14 de abril, 6 en la del 21 de abril y 3 en la del 28 de abril) y no contratar silo bolsa.** El programa entero semanal pedía 9; pasado por una simulación de los camiones hora por hora, esos turnos dejan irse soya de la fila, y planificar con medio día de cola tolerada en vez de 1 día los cubre.
+
+| Cifra | Valor | Cómo se mide |
+| :-- | --: | :-- |
+| Ahorro frente a lo de siempre | **Bs 676 mil** por campaña | fuera de muestra: cada una de las 23 campañas decidida sin ella, operada con su cosecha simulada y revisada hora por hora |
+| Ahorro frente a los 9 turnos del programa semanal | **Bs 107 mil** por campaña | ídem |
+| Soya que se va de la fila | **461 t** por campaña, contra 1.620 t con 9 turnos y 7.101 t con lo de siempre | ídem |
+| Espera media de un camión | **4,2 h**, contra 5,0 h con 9 turnos y 7,5 h con lo de siempre | ídem |
+| Pronóstico del acopio al cosechar | habilidad **65 %** sobre la climatología; el intervalo del 80 % cubre 18 de 23 campañas | CRPS dejando cada campaña fuera |
+| Esperar a enero para contratar | vale **Bs 25 mil** por campaña, de Bs 150 mil que valdría saber el año | fuera de muestra, cuenta semanal |
+
+Lluvia real (NASA POWER, 2001-2024) y El Niño real (NOAA); superficies, rendimientos, planta, camiones y costos **simulados**: las cifras son de escenario, no medidas.
+
+### Galería
+
+| | |
+| :-- | :-- |
+| ![Costo según los turnos reservados](docs/img/costo_turnos.png) | ![La fila en la balanza hora por hora](docs/img/cola_horaria.png) |
+| **Cuántos turnos.** La cuenta semanal tiene el mínimo en 9; revisada hora por hora, la regla con medio día de cola (12 turnos) cuesta Bs 101 mil menos por campaña. | **La fila hora por hora** en el año normal: con 9 turnos los camiones de la tarde esperan hasta irse. |
+| ![El acopio semanal en abanico](docs/img/abanico.png) | ![Calibración del pronóstico](docs/img/calibracion.png) |
+| **El abanico del acopio** de la campaña normal pronosticada sin ella, al sembrar, en enero y al cosechar. | **Calibración**: los intervalos cubren lo nominal; El Niño no mejora el pronóstico de forma que se sostenga. |
+| ![Cuándo decidir](docs/img/decidir_cuando.png) | ![Uso de la capacidad con el plan robusto](docs/img/uso_capacidad.png) |
+| **Cuándo decidir**: esperar a enero recupera Bs 25 mil por campaña. | **Semana a semana**, de dónde sale la capacidad con el plan del programa semanal. |
+<!-- cifras-portada:fin -->
+
+## Qué técnica y por qué
+
+| Pregunta | Técnica | Por qué esa |
+| :-- | :-- | :-- |
+| ¿Cuánto rinde la soya con esta lluvia? | Regresión **por tramos** (meseta con dos quiebres) contra lineal y cuadrática, elegida dejando **campañas enteras** fuera y con la regla de un error estándar | La soya no rinde más con más agua sin límite: hay un óptimo. Dejar fuera la campaña entera evita que el modelo «vea» el verano que se prueba en las otras zonas. |
+| ¿Qué tan seguro es el pronóstico cuando se decide? | **Ensamble** de lluvias análogas × errores del modelo, con validación **anidada**; **CRPS**, cobertura y PIT contra la climatología | Para contratar capacidad importa la cola de la distribución, no la media. El CRPS premia acertar sin ser más ancho de lo necesario. |
+| ¿Ayuda saber si viene El Niño? | Análogos pesados por el **ONI** de la NOAA | Es la señal estacional pública más usada; se prueba fuera de muestra y se informa aunque no ayude. |
+| ¿Qué contratar antes de saber el año? | **Programa entero mixto en dos etapas** (HiGHS, `scipy.optimize.milp`) sobre las 23 campañas, hasta el óptimo y con desempate explícito | Turnos y bolsas son enteros: redondear el programa lineal no es óptimo y cambia de una plataforma a otra. |
+| ¿Alcanza de verdad, camión por camión? | **Simulación de eventos discretos** de la fila en la balanza, hora por hora, con réplicas sembradas | La cuenta semanal no ve que los camiones llegan de tarde y unos días más que otros. La simulación cobra la soya que se va de la fila. |
+| ¿Conviene esperar a enero? | La misma decisión, **fuera de muestra**, tomada con la lluvia de noviembre y diciembre ya caída | Mide el valor de la flexibilidad: cuánto se pagaría por poder contratar más tarde. |
+
+Cada cifra se prueba **fuera de muestra**: cada campaña se decide y se pronostica sin ella, y se
+opera con lo que de verdad cosechó (la cosecha simulada, con su ruido). No es una prueba en el
+tiempo: para decidir una campaña también se usan las posteriores.
 
 > **In English.** Soybean intake forecast and harvest-capacity decision for a grain elevator in
 > Santa Cruz, Bolivia. Real November–March rainfall for five producing zones (NASA POWER,
-> 2001–2024) drives simulated yields; three yield models (linear, quadratic, piecewise plateau)
-> are compared with leave-one-season-out validation and the piecewise model is kept. Expected
-> production becomes a 12-week arrival curve per zone. A simulated intake network (the company's
-> plant, a third-party elevator that charges per tonne, rentable silo bags in each zone, extra
-> night shifts, freight per tonne-km and a penalty for grain lost to competitors) is then planned
-> three ways for a dry, a normal and a wet season: the usual rule (everything to the plant, a
-> tolerated queue, nothing contracted), a weekly program solved knowing the season, and a
-> two-stage program that fixes whole silo bags and night shifts before the harvest and minimizes
-> the average cost over the 23 historical seasons, each with the same weight (sample average
-> approximation). What is contracted is solved as a mixed-integer program
-> (`scipy.optimize.milp`, HiGHS, to proven optimality, with an explicit tie-break) and the weekly
-> operation as a linear program. The README states what to contract, how much it saves on
-> average, the value of perfect information, how many seasons are left short when each season is
-> decided without it (leave-one-season-out, operated with its simulated harvest), and how the
-> decision moves with each assumption. Rainfall is
-> real; areas, yields, plant, network costs and savings are **simulated scenarios**, not measured
-> results. Currency: bolivianos (Bs); quantities: tonnes (t); horizon: one harvest season. Every
-> figure in this README comes from `make reproducir`.
-
-**Demo interactiva:** <https://nicolas-miranda-b.github.io/proyectos/acopio/> ·
-**Código:** <https://github.com/nicolas-miranda-b/acopio-soya>
+> 2001–2024) drives simulated yields; a piecewise-plateau yield model is chosen over linear and
+> quadratic ones with leave-one-season-out validation. A probabilistic forecast (analog-rainfall ×
+> nested out-of-sample model-error ensembles) gives weekly intake quantiles at sowing, in January
+> and at harvest, scored with CRPS, interval coverage and PIT against climatology; weighting
+> analogs by the NOAA Oceanic Niño Index is tested and does not help. A simulated intake network
+> (own plant, a third-party elevator, silo bags, night shifts, freight and a penalty for grain
+> lost to competitors) is planned with a two-stage mixed-integer program over the 23 seasons
+> (HiGHS, proven optimality, explicit tie-break). An hour-by-hour discrete-event simulation of the
+> truck queue then shows that the weekly plan still loses grain from the queue and that planning
+> with half a day of tolerated queue (a few more night shifts) is cheaper out of sample.
+> Deciding in January instead of October is worth little. Rainfall and ENSO are real; areas,
+> yields, plant, trucks and costs are **simulated scenarios**. Currency: bolivianos (Bs); tonnes
+> (t); horizon: one harvest season. Every figure here comes from `make reproducir`.
 
 ## Recorrido de 3 minutos
 
-1. **La recomendación** (30 s), aquí abajo: qué contratar antes de la cosecha, cuánto ahorra y en
-   qué año no alcanza.
-2. **[`planes.png`](docs/img/planes.png)** (40 s): costo y soya sin atender de los tres planes en
-   cada escenario. Mirar el año normal: es donde el plan habitual pierde soya.
-3. **[`uso_capacidad.png`](docs/img/uso_capacidad.png)** (40 s): semana a semana, de dónde sale la
-   capacidad con el plan robusto (planta, turnos extra, acopio de terceros) y cuánta cola queda.
-4. **[`llegadas.png`](docs/img/llegadas.png)** (30 s): la línea base, cuánta soya llega cada
-   semana contra lo que la planta recibe.
-5. **[`modelos.png`](docs/img/modelos.png)** (30 s): de dónde sale la cosecha, los tres modelos de
-   rendimiento y su error dejando cada campaña fuera.
-6. **Validación y Sensibilidad** (10 s): la decisión probada en las 23 campañas, también
-   decidiendo cada una sin ella, y con otros supuestos.
+1. **La decisión y la galería** (30 s), arriba: qué contratar, cuánto ahorra fuera de muestra.
+2. **[`cola_horaria.png`](docs/img/cola_horaria.png)** (40 s): la fila en la balanza hora por hora
+   en el año normal, con lo de siempre, con los turnos del programa semanal y con los de la regla
+   revisada.
+3. **[`costo_turnos.png`](docs/img/costo_turnos.png)** (30 s): por qué más turnos que los del
+   programa semanal: su curva de costo es plana y la revisión hora por hora decide.
+4. **[`abanico.png`](docs/img/abanico.png)** y **[`calibracion.png`](docs/img/calibracion.png)**
+   (40 s): cuánta soya llega y qué tan seguro es el pronóstico en cada momento.
+5. **Validación** (40 s): el modelo de rendimiento, la decisión dejando cada campaña fuera y la
+   revisión hora por hora fuera de muestra.
 
 ## La pregunta
 
@@ -64,6 +98,8 @@ campaña** (12 semanas de llegada desde mediados de marzo).
 <!-- Este bloque lo escribe `make reproducir` (python -m acopio report) desde outputs/resumen.json. No lo edites a mano. -->
 
 ## Recomendación
+
+> **Revisada camión por camión, la recomendación sube a 12 turnos** (arriba y en La fila hora por hora). Lo que sigue es la decisión del programa semanal, con 9 turnos: la base de la revisión y la que lee la página (`red.decision`).
 
 **Antes de la cosecha: reservar 9 turnos extra de recepción en la planta (2 en la semana del 14 de abril, 6 en la del 21 y 1 en la del 28) y no contratar silo bolsa.** Lo que en el pico no entre se manda al acopio de terceros (Pailón), con su cupo de 500 t/día a Bs 80/t, que se paga solo si se usa.
 
@@ -106,17 +142,19 @@ De dónde sale el costo en el año normal (2021):
 
 ## Datos y licencias
 
-Tres clases de cifras, que no valen lo mismo:
+Las cifras no valen todas lo mismo: el clima es real, el resto es simulado o supuesto.
 
 |  | Qué es | Origen y licencia |
 | :-- | :-- | :-- |
 | **Clima observado** | Lluvia mensual de cada zona, 2001 a 2024; coordenadas de las cinco zonas (centro urbano). | **Real.** NASA POWER (PRECTOTCORR), comunidad AG, reanálisis MERRA-2 corregido ([`data/LEEME.md`](data/LEEME.md)). Uso libre citando la fuente. |
+| **El Niño observado** | Índice Oceánico de El Niño (ONI), anomalía de la temperatura del mar en Niño 3.4, de agosto a octubre de cada año. | **Real.** NOAA Climate Prediction Center, ERSST.v5 ([`data/noaa/oni.ascii.txt`](data/noaa/oni.ascii.txt)). Dominio público (gobierno de los Estados Unidos). |
 | **Volúmenes simulados** | Superficie por zona (60.000 a 240.000 ha), rendimientos (una regla que responde a la lluvia real), participación de la planta (12 %), curva de llegada y capacidad (6.500 t/día). | **Simulado** en el orden de magnitud de la región ([`simulacion.py`](src/acopio/simulacion.py), [`config.py`](src/acopio/config.py)). |
 | **Ahorro de escenario** | Costos y ahorros de la red de acopio: ubicaciones, flete, tarifa del tercero, silo bolsa, turnos y penalidad. | **Supuestos** con nombre (tabla de Método). El ahorro es lo que da el modelo con esos supuestos en campañas que ocurrieron, no un ahorro medido. |
+| **Camiones simulados** | Hora de llegada en el día, variación entre días, paciencia en la fila y ritmo de descarga de día y de noche. | **Supuestos** ([`config.SupuestosCamiones`](src/acopio/config.py)); las llegadas se sortean con semilla fija. |
 
 Ninguna cifra sale de un cliente ni de una empresa real. El calendario es nominal: semanas de 2025 desde el lunes 17 de marzo.
 
-Lluvia: *These data were obtained from the NASA Langley Research Center (LaRC) POWER Project funded through the NASA Earth Science/Applied Science Program.* Código bajo licencia MIT ([`LICENSE`](LICENSE)).
+Lluvia: *These data were obtained from the NASA Langley Research Center (LaRC) POWER Project funded through the NASA Earth Science/Applied Science Program.* El Niño: *NOAA Climate Prediction Center, Oceanic Niño Index (ONI), ERSST.v5.* Código bajo licencia MIT ([`LICENSE`](LICENSE)).
 
 ![Lluvia de noviembre a marzo por zona y campaña, con los escenarios marcados](docs/img/lluvia_campanas.png)
 
@@ -287,6 +325,75 @@ En el normal, +20 % de lluvia baja el acopio de 246 mil t a 243 mil t; con la re
 ![Semanas sobre la capacidad según la lluvia y la capacidad de recepción, en los tres escenarios](docs/img/sensibilidad.png)
 <!-- cifras:fin -->
 
+<!-- cifras-nuevo:inicio -->
+<!-- Este bloque lo escribe `make reproducir` (python -m acopio report) desde outputs/resumen.json. No lo edites a mano. -->
+
+## Pronóstico probabilístico del acopio
+
+El pronóstico de la planta es un número por campaña; para contratar antes de la cosecha hace falta saber **qué tan seguro** es en el momento de decidir. Para cada campaña dejada fuera se arma un ensamble: el modelo por tramos ajustado sin ella, cada lluvia posible (la de las otras campañas, zona por zona) y cada error del modelo en las otras campañas (validación anidada: el error de cada una, con un modelo que tampoco la vio). Al sembrar no se sabe nada de la lluvia; en enero ya llovieron noviembre y diciembre; al cosechar se sabe toda. La línea base es la climatología: lo que llegó en las otras campañas, sin modelo. Acopio de la campaña, 23 campañas dejadas fuera:
+
+| Momento | CRPS medio (t) | Habilidad | Cubre 50 · 80 · 90 % (de 23) | Ancho del 80 % (t) |
+| :-- | --: | --: | --: | --: |
+| Climatología: lo que llegó otros años (línea base) | 12.885 | — | 11 · 17 · 19 | 51.571 |
+| Al sembrar (octubre) | 12.756 | 1 % | 12 · 19 · 20 | 55.887 |
+| Al sembrar, pesando por El Niño | 12.494 | 3 % | 11 · 20 · 20 | 48.752 |
+| En enero (nov. y dic. conocidos) | 10.830 | 16 % | 10 · 16 · 20 | 54.489 |
+| En enero, pesando por El Niño | 11.848 | 8 % | 9 · 16 · 19 | 51.623 |
+| Al cosechar (lluvia conocida) | 4.539 | 65 % | 11 · 18 · 19 | 21.048 |
+
+- **Calibrado:** el intervalo del 80 % cubre lo que llegó en 19, 16 y 18 de 23 campañas (al sembrar, en enero, al cosechar); con 23 campañas, un pronóstico bien calibrado cubriría entre 15 y 21 (90 % de las veces).
+- **Al sembrar no le gana a la climatología** (habilidad 1 %): sin saber la lluvia, el modelo no agrega nada. **En enero gana 16 %** y **al cosechar 65 %**: la banda del 80 % pasa de 55.887 t a 21.048 t.
+- Pesar las campañas análogas por su parecido en El Niño (ONI de agosto a octubre, núcleo gaussiano de 0,5 °C fijado de antemano) mueve la habilidad de 1 a 3 % al sembrar y de 16 a 8 % en enero: con 23 campañas y una correlación débil entre El Niño y la lluvia de estas zonas, **no mejora el pronóstico de forma que se sostenga**, así que la decisión no lo usa.
+
+![El acopio semanal de la campaña normal en abanico, en tres momentos](docs/img/abanico.png)
+
+![Cobertura de los intervalos y CRPS de cada momento, con y sin El Niño](docs/img/calibracion.png)
+
+## La fila hora por hora
+
+La red se planifica por semana y tolera hasta un día de cola al cierre de cada semana. Dentro de la semana, los camiones llegan amontonados: más de tarde, unos días más que otros (±30 %). Una simulación de eventos discretos recorre la campaña hora por hora con 50 sorteos por campaña: camiones de 28 t, la planta descarga 6.500 t de 6 a 22 h y 1.000 t de noche si hay fila y quedan turnos reservados esa semana, y el camión que espera 24 h sin descargar se va. Lo que se va cuesta el margen (Bs 150/t) de más. Reglas del programa con distinta cola tolerada, en las 23 campañas con su cosecha pronosticada:
+
+| Regla | Contrata | Costo semanal (millones de Bs) | Costo revisado hora por hora | Soya que se va (t) | Espera media (h) |
+| :-- | --: | --: | --: | --: | --: |
+| Habitual (nada contratado) | — | 15,57 | 15,76 | 6.938 | 7,5 |
+| Cola tolerada de 0 días | 13 turnos + 1.000 t de silo | 15,09 | 15,10 | 68 | 3,3 |
+| **Cola tolerada de medio día (elegida)** | 12 turnos | 15,00 | 15,06 | 357 | 4,4 |
+| Cola tolerada de 1 día (el caso) | 9 turnos | 14,94 | 15,16 | 1.466 | 5,2 |
+| Cola tolerada de 2 días | 2 turnos | 14,81 | 15,61 | 5.336 | 6,7 |
+
+- **Validación de la cuenta semanal:** con el plan habitual, la simulación pierde 6.938 t por campaña y la cuenta semanal 5.685 t: el mismo orden con reglas de cola distintas (un día de recepción al cierre de la semana contra un día de reloj por camión).
+- **Lo que no ve:** con los 9 turnos del caso, la cuenta semanal no pierde nada y la simulación pierde 1.466 t por campaña: el programa deja la planta justa al cierre de cada semana, y los camiones de la tarde de los días fuertes esperan más de 24 h. Con medio día de cola el programa reserva 12 turnos (3 en la semana del 14 de abril, 6 en la del 21 de abril y 3 en la del 28 de abril) y cuesta Bs 101 mil menos por campaña una vez cobrado lo que se va de la fila.
+- **Elegida dentro de muestra, probada fuera:** la regla se eligió entre cuatro con las mismas campañas. Por eso se repite la prueba dejando cada campaña fuera (decidida sin ella, operada con su cosecha simulada y revisada hora por hora):
+
+| Plan | Costo semanal (millones de Bs) | Costo revisado | Sin atender, cuenta semanal (t) | Sin atender hora por hora (t) | Espera media (h) | Espera 12 h o más |
+| :-- | --: | --: | --: | --: | --: | --: |
+| Habitual | 15,58 | 15,77 | 5.797 | 7.101 | 7,5 | 32 % |
+| Programa semanal (cola de 1 día) | 14,98 | 15,20 | 112 | 1.620 | 5,0 | 20 % |
+| Revisado (cola de medio día) | 15,05 | 15,10 | 134 | 461 | 4,2 | 16 % |
+
+Fuera de muestra, la regla revisada ahorra **Bs 107 mil por campaña** frente al programa semanal del caso. En el año normal (2021), con 200 sorteos: lo de siempre pierde 12.702 t, los 9 turnos 3.212 t y los 12 turnos, 574 t; la espera media baja de 10,1 h a 6,7 h.
+
+![La fila en la balanza hora por hora en el año normal y cuánto espera un camión](docs/img/cola_horaria.png)
+
+## Cuántos turnos y cuándo decidir
+
+**Costo según los turnos** (cuenta semanal, la mejor decisión entera con cada cantidad): el mínimo está en 9 turnos, pero la curva es plana: de 5 a 11 turnos el costo medio no se aparta más de Bs 20 mil por campaña del mínimo. Por eso la revisión hora por hora, que la cuenta semanal no ve, decide la cantidad.
+
+![Costo medio según los turnos reservados, semanal y revisado hora por hora](docs/img/costo_turnos.png)
+
+**Decidir en enero.** La misma decisión, dejando cada campaña fuera, pero tomada en enero con la lluvia de noviembre y diciembre ya caída (las otras campañas aportan su enero a marzo):
+
+| Cuándo se decide | Costo medio (millones de Bs) | Sin atender medio (t) |
+| :-- | --: | --: |
+| En octubre (el caso) | 14,98 | 112 |
+| En enero | 14,95 | 112 |
+| Sabiendo el año (perfecto) | 14,83 | 0 |
+
+Esperar a enero vale **Bs 25 mil por campaña**, de los Bs 150 mil que valdría saber el año: si reservar en enero encareciera los turnos en más que eso por campaña, conviene reservarlos antes. Los turnos que se habrían reservado en enero van de 1 a 10 según la campaña.
+
+![Costo de más contra saber el año: decidir en octubre o en enero](docs/img/decidir_cuando.png)
+<!-- cifras-nuevo:fin -->
+
 ## Límites
 
 - **El ajuste muestra el método, no un hallazgo.** Los rendimientos se simularon a partir de la
@@ -304,15 +411,17 @@ En el normal, +20 % de lluvia baja el acopio de 246 mil t a 243 mil t; con la re
   cosechó. Esa prueba deja una campaña fuera pero usa las posteriores, no es una prueba en el
   tiempo; y 23 campañas son pocas para estimar las colas de la distribución: una campaña con más
   soya que todas las de la historia podría quedar más corta.
-- **Semanas.** La unidad es la semana: no hay días, horarios ni camiones dentro de ella. Lo que
-  se contrata es entero (bolsas de 200 t y turnos) en el robusto y en el perfecto; la operación
-  semanal admite fracciones de tonelada. Con turnos enteros hay contratos distintos con el mismo
-  costo (un turno una semana antes o después, si la cola pasa el grano de una a otra): el
-  programa elige el que menos grano deja esperando, pero el reparto exacto entre semanas vale
-  menos que el total.
-- **La cola no cuesta hasta el tope.** La espera de los camiones (estadía) y la pérdida de calidad
-  del grano que espera no se cobran; con ese costo, el silo bolsa y los turnos valdrían más. Lo
-  que pasa del tope se pierde entero, sin términos medios.
+- **Semanas, y después horas.** El programa decide con semanas; la fila hora por hora es una
+  revisión, no parte del programa: las reglas que compara son las del mismo programa con otra
+  cola tolerada, no la mejor decisión posible hora por hora. El perfil de llegada en el día, la
+  variación entre días (±30 %), la paciencia de 24 h y el ritmo nocturno son supuestos; la planta
+  es un solo ritmo, sin balanzas ni fosas por separado. Lo que se contrata es entero (bolsas de
+  200 t y turnos); la operación semanal admite fracciones de tonelada. Con turnos enteros hay
+  contratos distintos con el mismo costo: el programa elige el que menos grano deja esperando,
+  pero el reparto exacto entre semanas vale menos que el total.
+- **La espera no se cobra.** La estadía de los camiones y la pérdida de calidad del grano que
+  espera no tienen costo, ni en la cuenta semanal ni en la hora por hora (que sí cobra lo que se
+  va de la fila); con ese costo, los turnos valdrían más. Lo que pasa del tope se pierde entero.
 - **El silo se cobra por capacidad.** Una bolsa se llena una sola vez: un plan que llenara, vaciara
   y volviera a llenar la misma capacidad pagaría de menos.
 - **El tercero no pide compromiso.** Su cupo se paga solo si se usa; en la realidad puede pedir
@@ -320,9 +429,13 @@ En el normal, +20 % de lluvia baja el acopio de 246 mil t a 243 mil t; con la re
 - **Lo perdido no tiene dueño fijo.** Perder una tonelada cuesta el margen en cualquier zona, así
   que el programa puede repartir lo sin atender entre zonas de varias formas con el mismo costo:
   se informan totales, no zonas.
-- **La lluvia de la campaña se toma entera.** Cada escenario usa noviembre a marzo de un verano
-  que ya pasó. En enero solo se conocen noviembre y diciembre: un pronóstico de verdad combinaría
-  esos dos meses con escenarios (o un pronóstico estacional) para febrero y marzo.
+- **La lluvia posible es la que ocurrió.** El pronóstico probabilístico y la decisión de enero
+  completan la lluvia que falta con la de las otras 22 campañas, zona por zona: no hay un
+  generador de clima ni un pronóstico estacional de verdad, y con 22 análogos las colas de la
+  distribución quedan cortas. El Niño se probó con un solo índice (ONI de agosto a octubre) y un
+  núcleo fijado de antemano; otra forma de usarlo podría dar otra cosa, pero con 23 campañas
+  buscarla sería ajustar al ruido. La curva de llegada es fija, así que la incertidumbre de cada
+  semana es la del total de la campaña.
 - **Charagua es la zona seca del caso, no zona sojera central.** Está en el Chaco (−19,79;
   −63,20), al sur de la zona de producción: llueve en promedio 515 mm de noviembre a marzo (303 a
   768 mm), contra 720 a 750 mm en las otras cuatro. Se dejó para que el caso tenga una zona
@@ -352,16 +465,18 @@ En el normal, +20 % de lluvia baja el acopio de 246 mil t a 243 mil t; con la re
   (OpenStreetMap) en lugar de una línea recta desde el centro de cada zona.
 - **Superficies sembradas declaradas** e **imágenes satelitales** (NDVI de Sentinel-2 entre enero y
   febrero) para corregir la cosecha durante la campaña.
-- **Escenarios con probabilidades**: un pronóstico estacional (El Niño, La Niña) que dé más peso a
-  las campañas parecidas a la que viene, en lugar de las 23 con el mismo peso.
+- **Un pronóstico estacional de verdad** (lluvia de enero a marzo por zona) en lugar de las
+  campañas análogas: con el ONI solo, pesar por El Niño no mejoró el pronóstico.
+- **Horas de llegada medidas** en las boletas: el perfil del día y la variación entre días que hoy
+  supone la simulación de la fila.
 - **Prueba hacia atrás con datos reales**: aquí cada campaña se decide sin ella y se opera con la
   cosecha simulada. Con boletas, el plan que se habría decidido en enero de cada campaña, solo con
   las anteriores, contra lo que de verdad llegó y costó.
 
 ## Cómo reproducir
 
-Python 3.12. No hace falta internet: la lluvia y las respuestas crudas de NASA POWER están en
-`data/`.
+Python 3.12. No hace falta internet: la lluvia, las respuestas crudas de NASA POWER y el índice
+ONI de la NOAA están en `data/`.
 
 ```bash
 git clone https://github.com/nicolas-miranda-b/acopio-soya
@@ -369,30 +484,36 @@ cd acopio-soya
 python3.12 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 make check        # ruff (lint y formato), mypy estricto sobre src y tests, pytest
-make reproducir   # build + report + export-web
+make reproducir   # build + report + export-web, con un solo cálculo
 ```
 
-`make reproducir` corre:
+`make reproducir` corre `python -m acopio reproducir`: lo mismo que los tres comandos de abajo
+seguidos, pero calculando una sola vez.
 
 | Comando | Escribe |
 |---|---|
-| `python -m acopio build` | `outputs/campanas.csv`, `validacion.csv`, `validacion_por_campana.csv`, `semanas_{seco,normal,lluvioso}.csv`, `sensibilidad.csv`, `resumen.json` y, de la red, `red_planes.csv`, `red_semanas.csv`, `red_zonas.csv`, `red_campanas.csv`, `red_fuera.csv` (cada campaña decidida sin ella), `red_sensibilidad.csv` y `red.json` |
+| `python -m acopio build` | `outputs/campanas.csv`, `validacion.csv`, `validacion_por_campana.csv`, `semanas_{seco,normal,lluvioso}.csv`, `sensibilidad.csv`, `resumen.json` y, de la red, `red_planes.csv`, `red_semanas.csv`, `red_zonas.csv`, `red_campanas.csv`, `red_fuera.csv` (cada campaña decidida sin ella), `red_sensibilidad.csv` y `red.json`; de lo nuevo, `pronostico_probabilistico.csv`, `calibracion.csv`, `red_turnos.csv`, `red_enero.csv`, `camiones.csv` y `camiones_fila.csv` |
 | `python -m acopio report` | las figuras de `docs/img/`, `outputs/reporte.md` y el bloque de cifras de este README |
-| `python -m acopio export-web` | `outputs/web/agro.json`: las claves de hoy de la demo web, sin cambios (lo compara con `data/referencia/agro.json`), más `modelo_tramos` y `red` |
+| `python -m acopio export-web` | `outputs/web/agro.json`: las claves de hoy de la demo web, sin cambios (lo compara con `data/referencia/agro.json`), más `modelo_tramos`, `red`, `pronostico` y `cola_horaria` |
 
 Todo es determinista. La semilla (20261129) fija los rendimientos simulados, y los programas se
 resuelven hasta el óptimo con un desempate explícito cuando hay varios (el que menos grano deja
 esperando y, si aún empatan, el orden de la lista), así que la solución no depende de cuál
 encuentra primero el solver: dos corridas dan
 los mismos archivos, en Linux y en Windows, y la CI comprueba que las tablas y el README
-versionados son los que salen del código. `build` tarda alrededor de medio minuto: rehace la
-decisión una vez por cada campaña dejada fuera. `make lluvia` rearma `data/lluvia_scz.json` desde las respuestas guardadas;
-`python -m acopio bajar-lluvia --refrescar` las vuelve a pedir a la API.
+versionados son los que salen del código. La simulación de la fila sortea solo uniformes con
+semillas fijas y sus toneladas son múltiplos de 0,25 t, así que sus sumas son exactas en coma
+flotante. El cálculo completo tarda alrededor de un minuto y medio: rehace la decisión tres veces
+por cada campaña dejada fuera (en octubre, en enero y con la regla revisada). `make lluvia` rearma `data/lluvia_scz.json` desde las respuestas guardadas;
+`python -m acopio bajar-lluvia --refrescar` las vuelve a pedir a la API, y
+`python -m acopio bajar-oni --refrescar` vuelve a bajar el ONI de la NOAA.
 
 ## Para la página: claves nuevas de `agro.json`
 
-`export-web` solo **agrega** dos claves al final; `zonas`, `campanas`, `historia`, `modelo` y
-`planta` quedan iguales (la prueba `tests/test_web.py` lo exige). Tipos como en TypeScript; los
+`export-web` solo **agrega** claves al final (`modelo_tramos`, `red`, `pronostico` y
+`cola_horaria`) y, dentro de `red`, `costo_por_turnos` y `decidir_en_enero` al final; `zonas`,
+`campanas`, `historia`, `modelo` y `planta`, y lo que ya tenía `red`, quedan iguales (la prueba
+`tests/test_web.py` lo exige). Tipos como en TypeScript; los
 montos en Bs y las toneladas van enteros.
 
 ```ts
@@ -458,6 +579,81 @@ red: {
   ahorro_robusto_bs: number      // esperado_bs.habitual − esperado_bs.robusto
 }
 
+// Dentro de `red`, al final (nuevo):
+costo_por_turnos: {                   // la mejor decisión entera con cada cantidad de turnos
+  turnos: number[]; costo_bs: number[]  // mismo largo: 0, 1, …, 16 turnos → costo medio (Bs)
+  minimo: number; turnos_decididos: number; turno_bs: number; criterio: string
+}
+decidir_en_enero: {                   // fuera de muestra, cuenta semanal (Bs y t por campaña)
+  criterio: string
+  esperado_bs: { octubre: number; enero: number; perfecto: number }
+  sin_atender_esperado_t: { octubre: number; enero: number; perfecto: number }
+  campanas_con_sin_atender: { octubre: number; enero: number }
+  valor_esperar_bs: number            // octubre − enero: lo máximo a pagar por reservar tarde
+  valor_informacion_bs: number        // octubre − perfecto
+  turnos_enero: { min: number; max: number }
+  filas: { campana: number; turnos_octubre: number; turnos_enero: number;
+           costo_bs: { octubre: number; enero: number; perfecto: number } }[]
+}
+
+// Al final del JSON (nuevo):
+pronostico: {                         // cada campaña pronosticada dejándola fuera
+  criterio: string
+  momentos: string[]                  // "antes", "enero", "cosecha", "antes_oni", "enero_oni", "clima"
+  titulos: Record<string, string>
+  niveles: number[]                   // [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95]
+  intervalos: number[]                // [0.5, 0.8, 0.9]
+  capacidad_semana_t: number          // 39.000: la línea de la planta
+  calibracion: Record<string, {       // por momento
+    crps_t: number; habilidad: number // habilidad = 1 − CRPS / CRPS de "clima"
+    cobertura: Record<"0.5" | "0.8" | "0.9", number>          // campañas cubiertas (de 23)
+    cobertura_semanal: Record<"0.5" | "0.8" | "0.9", number>  // fracción de campaña × semana
+    ancho_80_t: number; pit: number[]; n_campanas: number      // pit: uno por campaña
+  }>
+  azar_90: Record<"0.5" | "0.8" | "0.9", [number, number]>   // banda binomial del 90 %
+  oni: { fuente: string; temporada: string; ancho_nucleo_c: number;
+         por_campana: Record<string, number> }               // campaña -> ONI (°C)
+  campanas: {
+    campana: number; llegado_t: number; llegado_semanal_t: number[]   // lo que llegó
+    momentos: Record<"antes" | "enero" | "cosecha" | "clima", {
+      total_t: number[]               // 7 cuantiles del acopio de la campaña
+      semanal_t: number[][]           // 12 semanas × 7 cuantiles
+      prob_sobre_capacidad: number[]  // 12: probabilidad de pasar 39.000 t esa semana
+      pit: number; crps_t: number
+    }>
+  }[]
+}
+cola_horaria: {                       // la fila en la balanza hora por hora
+  aviso: string
+  supuestos: { camion_t; dias_semana; recepcion_t_dia; horas_recepcion: [number, number];
+               turno_t; perfil_llegada: number[]; variacion_diaria; paciencia_h; replicas;
+               replicas_evaluacion; semilla: number }
+  margen_bs_t: number; dias_cola_caso: number; dias_cola_elegida: number
+  habitual: Evaluacion
+  reglas: ({ dias_cola: number; silo_t: number; turnos: number[]; turnos_total: number }
+           & Evaluacion)[]            // cola tolerada 0, 0,5, 1 (el caso) y 2 días
+  ahorro_revisado_bs: number          // caso − elegida, dentro de muestra
+  fuera_de_muestra: { habitual: Evaluacion & Filas; robusto: Evaluacion & Filas;
+                      revisado: Evaluacion & Filas; ahorro_revisado_bs: number }
+  campana_mostrada: number            // el año normal
+  mostrados: Record<"habitual" | "robusto" | "revisado", {
+    llegada_planta_t: number[]; turnos: number[]       // 12 semanas
+    replicas: number; sin_atender_t: number; sin_atender_p90_t: number
+    espera_media_h: number; espera_p50_h: number; espera_p90_h: number
+    parte_espera_12h_o_mas: number; fila_max_camiones_p50: number; turnos_usados: number
+    espera_hist: number[]             // 24: fracción descargada según las horas de espera
+    fila_camiones: { p50: number[]; p90: number[] }  // 1.776 horas (12 × 6 días × 24 + 48)
+  }>
+}
+
+type Evaluacion = {
+  costo_semanal_bs: number; costo_revisado_bs: number    // promedio por campaña
+  sin_atender_semanal_t: number; sin_atender_t: number    // la cuenta semanal / hora por hora
+  espera_media_h: number; parte_espera_12h_o_mas: number; campanas_mas_de_500_t: number
+}
+type Filas = { filas: { campana: number; costo_revisado_bs: number; sin_atender_t: number;
+                        espera_media_h: number }[] }
+
 type Plan = {
   costo_bs: { flete: number; tarifas: number; silo: number; turnos: number; penalidad: number;
               total: number }
@@ -504,12 +700,17 @@ src/acopio/
   cola.py         simulación semanal de la cola de recepción (con tope de cola opcional)
   pronostico.py   producción, escenarios, sensibilidad y capacidad mínima
   red.py          red de acopio: plan habitual, programa entero y lineal (perfecto y en dos etapas)
-  prueba_fuera.py la decisión probada fuera de muestra: cada campaña decidida sin ella
+  prueba_fuera.py la decisión probada fuera de muestra: en octubre, en enero y con la regla revisada
+  oni.py          el índice ONI de la NOAA, con caché en data/noaa/
+  probabilistico.py  ensambles, cuantiles, CRPS, cobertura y PIT de cada campaña dejada fuera
+  camiones.py     la fila en la balanza hora por hora (simulación de eventos discretos)
+  hora_a_hora.py  las reglas del programa revisadas con la fila hora por hora
   pipeline.py     el cálculo completo
   salidas.py      CSV, resumen.json y red.json
-  reporte.py, reporte_red.py, figuras.py   reporte, bloque del README y figuras
+  reporte.py, reporte_red.py, reporte_nuevo.py   reporte y bloques del README
+  figuras.py, galeria.py                         las doce figuras
   web.py          JSON de la demo web         cli.py                   python -m acopio
-tests/            pytest, sin red (con una respuesta grabada de NASA POWER)
+tests/            pytest, sin red (con una respuesta grabada de NASA POWER y el ONI guardado)
 data/             lluvia real, respuestas crudas y el JSON actual de la demo
 docs/             método y figuras
 outputs/          tablas, resumen y reporte (generados)

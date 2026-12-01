@@ -1440,5 +1440,711 @@
         "max": 0
       }
     }
+  },
+  "pronostico_probabilistico": {
+    "criterio": "cada campaña dejada fuera: modelo y errores ajustados sin ella; lluvia posible = la de las otras campañas (todo nov-mar al sembrar, ene-mar en enero)",
+    "momentos": [
+      "antes",
+      "enero",
+      "cosecha",
+      "antes_oni",
+      "enero_oni",
+      "clima"
+    ],
+    "titulos": {
+      "antes": "Al sembrar (octubre)",
+      "enero": "En enero (con nov. y dic.)",
+      "cosecha": "Al cosechar (lluvia conocida)",
+      "antes_oni": "antes_oni",
+      "enero_oni": "enero_oni",
+      "clima": "Climatología (sin modelo)"
+    },
+    "niveles": [
+      0.05,
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      0.9,
+      0.95
+    ],
+    "intervalos": [
+      0.5,
+      0.8,
+      0.9
+    ],
+    "capacidad_semana_t": 39000,
+    "calibracion": {
+      "antes": {
+        "crps_t": 12756,
+        "habilidad": 0.01,
+        "cobertura": {
+          "0.5": 12,
+          "0.8": 19,
+          "0.9": 20
+        },
+        "cobertura_semanal": {
+          "0.5": 0.482,
+          "0.8": 0.775,
+          "0.9": 0.851
+        },
+        "ancho_80_t": 55887,
+        "pit": [
+          0.287,
+          0.698,
+          1.0,
+          0.893,
+          0.89,
+          0.543,
+          0.196,
+          0.409,
+          0.709,
+          0.758,
+          0.105,
+          0.727,
+          0.165,
+          0.275,
+          0.023,
+          0.029,
+          0.207,
+          0.748,
+          0.921,
+          0.713,
+          0.452,
+          0.349,
+          0.415
+        ],
+        "n_campanas": 23
+      },
+      "enero": {
+        "crps_t": 10830,
+        "habilidad": 0.16,
+        "cobertura": {
+          "0.5": 10,
+          "0.8": 16,
+          "0.9": 20
+        },
+        "cobertura_semanal": {
+          "0.5": 0.446,
+          "0.8": 0.736,
+          "0.9": 0.877
+        },
+        "ancho_80_t": 54489,
+        "pit": [
+          0.087,
+          0.665,
+          1.0,
+          0.806,
+          0.95,
+          0.475,
+          0.019,
+          0.465,
+          0.713,
+          0.86,
+          0.442,
+          0.822,
+          0.76,
+          0.062,
+          0.2,
+          0.529,
+          0.066,
+          0.678,
+          0.907,
+          0.802,
+          0.55,
+          0.399,
+          0.486
+        ],
+        "n_campanas": 23
+      },
+      "cosecha": {
+        "crps_t": 4539,
+        "habilidad": 0.648,
+        "cobertura": {
+          "0.5": 11,
+          "0.8": 18,
+          "0.9": 19
+        },
+        "cobertura_semanal": {
+          "0.5": 0.489,
+          "0.8": 0.757,
+          "0.9": 0.859
+        },
+        "ancho_80_t": 21048,
+        "pit": [
+          0.591,
+          0.955,
+          1.0,
+          0.455,
+          0.864,
+          0.136,
+          0.182,
+          0.045,
+          0.545,
+          0.5,
+          0.273,
+          0.909,
+          0.636,
+          0.409,
+          0.364,
+          0.682,
+          0.727,
+          0.773,
+          0.818,
+          0.318,
+          0.227,
+          0.227,
+          0.0
+        ],
+        "n_campanas": 23
+      },
+      "antes_oni": {
+        "crps_t": 12494,
+        "habilidad": 0.03,
+        "cobertura": {
+          "0.5": 11,
+          "0.8": 20,
+          "0.9": 20
+        },
+        "cobertura_semanal": {
+          "0.5": 0.471,
+          "0.8": 0.804,
+          "0.9": 0.859
+        },
+        "ancho_80_t": 48752,
+        "pit": [
+          0.333,
+          0.549,
+          1.0,
+          0.856,
+          0.898,
+          0.42,
+          0.262,
+          0.525,
+          0.596,
+          0.881,
+          0.124,
+          0.644,
+          0.199,
+          0.181,
+          0.0,
+          0.008,
+          0.246,
+          0.653,
+          0.899,
+          0.862,
+          0.622,
+          0.518,
+          0.402
+        ],
+        "n_campanas": 23
+      },
+      "enero_oni": {
+        "crps_t": 11848,
+        "habilidad": 0.08,
+        "cobertura": {
+          "0.5": 9,
+          "0.8": 16,
+          "0.9": 19
+        },
+        "cobertura_semanal": {
+          "0.5": 0.417,
+          "0.8": 0.688,
+          "0.9": 0.83
+        },
+        "ancho_80_t": 51623,
+        "pit": [
+          0.052,
+          0.643,
+          1.0,
+          0.765,
+          0.933,
+          0.47,
+          0.035,
+          0.511,
+          0.765,
+          0.869,
+          0.31,
+          0.86,
+          0.798,
+          0.047,
+          0.013,
+          0.547,
+          0.085,
+          0.664,
+          0.895,
+          0.826,
+          0.596,
+          0.291,
+          0.586
+        ],
+        "n_campanas": 23
+      },
+      "clima": {
+        "crps_t": 12885,
+        "habilidad": 0.0,
+        "cobertura": {
+          "0.5": 11,
+          "0.8": 17,
+          "0.9": 19
+        },
+        "cobertura_semanal": {
+          "0.5": 0.478,
+          "0.8": 0.739,
+          "0.9": 0.826
+        },
+        "ancho_80_t": 51571,
+        "pit": [
+          0.318,
+          0.636,
+          1.0,
+          0.909,
+          0.864,
+          0.545,
+          0.182,
+          0.409,
+          0.591,
+          0.818,
+          0.091,
+          0.727,
+          0.136,
+          0.273,
+          0.0,
+          0.045,
+          0.227,
+          0.773,
+          0.955,
+          0.682,
+          0.5,
+          0.364,
+          0.455
+        ],
+        "n_campanas": 23
+      }
+    },
+    "azar_90": {
+      "0.5": [
+        8,
+        15
+      ],
+      "0.8": [
+        15,
+        21
+      ],
+      "0.9": [
+        18,
+        23
+      ]
+    },
+    "oni": {
+      "fuente": "NOAA CPC, Oceanic Niño Index (ONI)",
+      "temporada": "ASO del año anterior a la cosecha",
+      "ancho_nucleo_c": 0.5,
+      "por_campana": {
+        "2002": -0.15,
+        "2003": 0.78,
+        "2004": 0.23,
+        "2005": 0.58,
+        "2006": -0.11,
+        "2007": 0.54,
+        "2008": -1.05,
+        "2009": -0.25,
+        "2010": 0.66,
+        "2011": -1.43,
+        "2012": -0.76,
+        "2013": 0.37,
+        "2014": -0.32,
+        "2015": 0.24,
+        "2016": 2.02,
+        "2017": -0.42,
+        "2018": -0.23,
+        "2019": 0.52,
+        "2020": 0.31,
+        "2021": -0.77,
+        "2022": -0.64,
+        "2023": -0.87,
+        "2024": 1.5
+      }
+    }
+  },
+  "costo_por_turnos": {
+    "turnos": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+    ],
+    "costo_bs": [
+      15020122,
+      15005122,
+      14990122,
+      14975122,
+      14962183,
+      14952963,
+      14946386,
+      14941661,
+      14938173,
+      14937837,
+      14940443,
+      14948691,
+      14963872,
+      14980492,
+      15000346,
+      15020346,
+      15040346
+    ],
+    "minimo": 9,
+    "turnos_decididos": 9,
+    "turno_bs": 20000,
+    "criterio": "cada punto: la mejor decisión entera con esa cantidad de turnos, promedio sobre las campañas con su cosecha pronosticada"
+  },
+  "decidir_en_enero": {
+    "criterio": "cada campaña decidida sin ella: en octubre con la lluvia entera de las otras; en enero con nov-dic de la campaña y ene-mar de las otras; operada con su cosecha simulada",
+    "esperado_bs": {
+      "octubre": 14978632,
+      "enero": 14954107,
+      "perfecto": 14828903
+    },
+    "sin_atender_esperado_t": {
+      "octubre": 112,
+      "enero": 112,
+      "perfecto": 0
+    },
+    "campanas_con_sin_atender": {
+      "octubre": 1,
+      "enero": 1
+    },
+    "valor_esperar_bs": 24525,
+    "valor_informacion_bs": 149728,
+    "turnos_enero": {
+      "min": 1,
+      "max": 10
+    }
+  },
+  "cola_horaria": {
+    "aviso": "Simulación hora por hora con llegadas sorteadas: el perfil del día, la variación entre días, la paciencia y el ritmo nocturno son supuestos.",
+    "supuestos": {
+      "camion_t": 28.0,
+      "dias_semana": 6,
+      "recepcion_t_dia": 6500.0,
+      "horas_recepcion": [
+        6,
+        22
+      ],
+      "turno_t": 1000.0,
+      "perfil_llegada": [
+        0.2,
+        0.2,
+        0.1,
+        0.1,
+        0.1,
+        0.2,
+        0.4,
+        0.6,
+        0.8,
+        1.0,
+        1.0,
+        1.1,
+        1.2,
+        1.4,
+        1.6,
+        1.8,
+        1.9,
+        1.9,
+        1.8,
+        1.6,
+        1.3,
+        1.0,
+        0.6,
+        0.4
+      ],
+      "variacion_diaria": 0.3,
+      "paciencia_h": 24,
+      "replicas": 200,
+      "replicas_evaluacion": 50,
+      "semilla": 20261130
+    },
+    "margen_bs_t": 150.0,
+    "dias_cola_caso": 1.0,
+    "dias_cola_elegida": 0.5,
+    "habitual": {
+      "costo_semanal_bs": 15573139,
+      "costo_revisado_bs": 15761074,
+      "sin_atender_semanal_t": 5685,
+      "sin_atender_t": 6938,
+      "espera_media_h": 7.51,
+      "parte_espera_12h_o_mas": 0.324,
+      "campanas_mas_de_500_t": 16
+    },
+    "reglas": [
+      {
+        "dias_cola": 0.0,
+        "silo_t": 1000,
+        "turnos": [
+          0,
+          0,
+          0,
+          0,
+          3,
+          6,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "turnos_total": 13,
+        "costo_semanal_bs": 15093086,
+        "costo_revisado_bs": 15102152,
+        "sin_atender_semanal_t": 8,
+        "sin_atender_t": 68,
+        "espera_media_h": 3.32,
+        "parte_espera_12h_o_mas": 0.107,
+        "campanas_mas_de_500_t": 0
+      },
+      {
+        "dias_cola": 0.5,
+        "silo_t": 0,
+        "turnos": [
+          0,
+          0,
+          0,
+          0,
+          3,
+          6,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "turnos_total": 12,
+        "costo_semanal_bs": 15002901,
+        "costo_revisado_bs": 15056494,
+        "sin_atender_semanal_t": 0,
+        "sin_atender_t": 357,
+        "espera_media_h": 4.4,
+        "parte_espera_12h_o_mas": 0.169,
+        "campanas_mas_de_500_t": 10
+      },
+      {
+        "dias_cola": 1.0,
+        "silo_t": 0,
+        "turnos": [
+          0,
+          0,
+          0,
+          0,
+          2,
+          6,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "turnos_total": 9,
+        "costo_semanal_bs": 14937837,
+        "costo_revisado_bs": 15157724,
+        "sin_atender_semanal_t": 0,
+        "sin_atender_t": 1466,
+        "espera_media_h": 5.25,
+        "parte_espera_12h_o_mas": 0.213,
+        "campanas_mas_de_500_t": 11
+      },
+      {
+        "dias_cola": 2.0,
+        "silo_t": 0,
+        "turnos": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "turnos_total": 2,
+        "costo_semanal_bs": 14807952,
+        "costo_revisado_bs": 15608290,
+        "sin_atender_semanal_t": 0,
+        "sin_atender_t": 5336,
+        "espera_media_h": 6.69,
+        "parte_espera_12h_o_mas": 0.282,
+        "campanas_mas_de_500_t": 15
+      }
+    ],
+    "ahorro_revisado_bs": 101230,
+    "fuera_de_muestra": {
+      "habitual": {
+        "costo_semanal_bs": 15578865,
+        "costo_revisado_bs": 15774456,
+        "sin_atender_semanal_t": 5797,
+        "sin_atender_t": 7101,
+        "espera_media_h": 7.47,
+        "parte_espera_12h_o_mas": 0.322,
+        "campanas_mas_de_500_t": 16
+      },
+      "robusto": {
+        "costo_semanal_bs": 14978632,
+        "costo_revisado_bs": 15204862,
+        "sin_atender_semanal_t": 112,
+        "sin_atender_t": 1620,
+        "espera_media_h": 4.98,
+        "parte_espera_12h_o_mas": 0.197,
+        "campanas_mas_de_500_t": 11
+      },
+      "revisado": {
+        "costo_semanal_bs": 15049088,
+        "costo_revisado_bs": 15098186,
+        "sin_atender_semanal_t": 134,
+        "sin_atender_t": 461,
+        "espera_media_h": 4.25,
+        "parte_espera_12h_o_mas": 0.161,
+        "campanas_mas_de_500_t": 10
+      },
+      "ahorro_revisado_bs": 106676
+    },
+    "campana_mostrada": 2021,
+    "mostrados": {
+      "habitual": {
+        "llegada_planta_t": [
+          1133,
+          6125,
+          15811,
+          29558,
+          42752,
+          48522,
+          43368,
+          30623,
+          17130,
+          7608,
+          2687,
+          755
+        ],
+        "turnos": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "replicas": 200,
+        "sin_atender_t": 12702,
+        "sin_atender_p90_t": 13896,
+        "espera_media_h": 10.14,
+        "espera_p50_h": 8,
+        "espera_p90_h": 23,
+        "parte_espera_12h_o_mas": 0.452,
+        "fila_max_camiones_p50": 344,
+        "turnos_usados": 0.0
+      },
+      "robusto": {
+        "llegada_planta_t": [
+          1133,
+          6125,
+          15811,
+          29558,
+          41000,
+          48132,
+          43368,
+          30623,
+          17130,
+          7608,
+          2687,
+          755
+        ],
+        "turnos": [
+          0,
+          0,
+          0,
+          0,
+          2,
+          6,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "replicas": 200,
+        "sin_atender_t": 3212,
+        "sin_atender_p90_t": 4880,
+        "espera_media_h": 7.79,
+        "espera_p50_h": 4,
+        "espera_p90_h": 21,
+        "parte_espera_12h_o_mas": 0.343,
+        "fila_max_camiones_p50": 295,
+        "turnos_usados": 9.0
+      },
+      "revisado": {
+        "llegada_planta_t": [
+          1133,
+          6125,
+          15811,
+          29558,
+          42000,
+          46882,
+          43368,
+          30623,
+          17130,
+          7608,
+          2687,
+          755
+        ],
+        "turnos": [
+          0,
+          0,
+          0,
+          0,
+          3,
+          6,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "replicas": 200,
+        "sin_atender_t": 574,
+        "sin_atender_p90_t": 1859,
+        "espera_media_h": 6.66,
+        "espera_p50_h": 3,
+        "espera_p90_h": 18,
+        "parte_espera_12h_o_mas": 0.287,
+        "fila_max_camiones_p50": 242,
+        "turnos_usados": 12.0
+      }
+    }
   }
 }

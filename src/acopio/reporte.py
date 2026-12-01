@@ -592,7 +592,7 @@ def actualizar_readme(readme: Path, r: dict[str, Any]) -> bool:
         raise ValueError(f"{readme} no tiene el bloque {INICIO} … {FIN}")
     nuevo = patron.sub(lambda _m: bloque_readme(r), texto)
     if nuevo != texto:
-        readme.write_text(nuevo, encoding="utf-8")
+        readme.write_text(nuevo, encoding="utf-8", newline="\n")
     return nuevo != texto
 
 

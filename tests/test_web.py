@@ -32,7 +32,7 @@ def referencia() -> dict[str, Any]:
 
 
 def test_mismas_claves_que_la_pagina(resultado: Resultado) -> None:
-    """Las claves de hoy no cambian; solo se agregan ``modelo_tramos`` y ``red`` al final."""
+    """Las claves de hoy no cambian; solo se agregan las de ``CLAVES_NUEVAS`` al final."""
     nuevo = exportar_web(resultado)
     faltan, sobran = comparar_claves(nuevo, referencia())
     assert faltan == []
@@ -143,6 +143,7 @@ def test_estructura_por_tipo() -> None:
     }
 
 
+@pytest.mark.usefixtures("cli_sin_recalcular")
 def test_cli_export_web(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     destino = tmp_path / "agro.json"
     codigo = main(
@@ -164,9 +165,11 @@ def test_cli_export_web(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert "\n" not in texto
     salida = capsys.readouterr().out
     assert "Mismas claves" in salida
-    assert "Claves nuevas (solo se agregan): modelo_tramos, red." in salida
+    nuevas = ", ".join(sorted(CLAVES_NUEVAS))
+    assert f"Claves nuevas (solo se agregan): {nuevas}." in salida
 
 
+@pytest.mark.usefixtures("cli_sin_recalcular")
 def test_cli_export_web_falla_si_cambian_las_claves(tmp_path: Path) -> None:
     otra = referencia()
     otra["planta"]["silos_t"] = 10_000

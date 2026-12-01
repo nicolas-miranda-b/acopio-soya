@@ -682,7 +682,9 @@ def uso_capacidad(resultado: Resultado, archivo: Path, plan: str = "robusto") ->
 
 
 def todas(resultado: Resultado, carpeta: Path) -> list[Path]:
-    """Dibuja las siete figuras."""
+    """Dibuja las siete figuras de siempre y las cinco de los métodos nuevos (``galeria``)."""
+    from acopio import galeria  # importa este módulo: se carga recién aquí
+
     return [
         lluvia_campanas(resultado, carpeta / "lluvia_campanas.png"),
         modelos(resultado, carpeta / "modelos.png"),
@@ -691,4 +693,5 @@ def todas(resultado: Resultado, carpeta: Path) -> list[Path]:
         produccion_lluvia(resultado, carpeta / "produccion_lluvia.png"),
         planes(resultado, carpeta / "planes.png"),
         uso_capacidad(resultado, carpeta / "uso_capacidad.png"),
+        *galeria.todas(resultado, carpeta),
     ]

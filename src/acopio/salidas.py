@@ -11,7 +11,12 @@
   ``red_semanas.csv`` (uso de la capacidad semana a semana), ``red_zonas.csv`` (distancias, flete
   y penalidad), ``red_campanas.csv`` (los planes en las 23 campañas), ``red_fuera.csv`` (cada
   campaña decidida sin ella y operada con su cosecha simulada), ``red_sensibilidad.csv`` (la
-  decisión con otros supuestos) y ``red.json`` (todo junto).
+  decisión con otros supuestos) y ``red.json`` (todo junto);
+* lo nuevo: ``pronostico_probabilistico.csv`` (cuantiles del acopio de cada campaña dejada fuera,
+  en cada momento), ``calibracion.csv`` (CRPS, habilidad y cobertura por momento),
+  ``red_turnos.csv`` (costo según los turnos reservados), ``red_enero.csv`` (decidir en octubre o
+  en enero, fuera de muestra), ``camiones.csv`` (las reglas revisadas hora por hora, dentro y
+  fuera de muestra) y ``camiones_fila.csv`` (la fila hora por hora del año normal).
 """
 
 from __future__ import annotations
@@ -22,13 +27,16 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from acopio.config import DIAS_COLA_OBJETIVO, RENDIMIENTO_BASE_T_HA, SEMILLA_ACOPIO
 from acopio.modelos import PorTramos
 from acopio.pipeline import Resultado
+from acopio.probabilistico import INTERVALOS, NIVELES
 from acopio.pronostico import Escenario
 from acopio.red import NOMBRES_PLAN, capacidad, costo, resumen_red, uso
 from acopio.simulacion import CAIDA_HUMEDA_MM, CAIDA_SECA_MM, QUIEBRE_HUMEDO_MM, QUIEBRE_SECO_MM
-from acopio.web import cifras_pagina, exportar_web, extremos_pagina
+from acopio.web import cifras_pagina, exportar_web, extremos_pagina, resumen_nuevo
 
 AVISO = (
     "La lluvia es real (NASA POWER, PRECTOTCORR). Las superficies, los rendimientos, la "
@@ -338,6 +346,7 @@ def resumen(resultado: Resultado) -> dict[str, Any]:
             },
         },
         "red": resumen_red(resultado.red_calculada, planta.primera_semana, detalle=False),
+        **resumen_nuevo(resultado, detalle=False),
     }
 
 
@@ -523,6 +532,7 @@ def escribir_red(resultado: Resultado, carpeta: Path) -> list[Path]:
     archivo.write_text(
         json.dumps(resumen_red(r, inicio, detalle=True), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     escritos.append(archivo)
     return escritos
@@ -545,9 +555,201 @@ def escribir_todo(resultado: Resultado, carpeta: Path) -> list[Path]:
     escribir_sensibilidad(resultado, carpeta / "sensibilidad.csv")
     escritos.append(carpeta / "sensibilidad.csv")
     escritos += escribir_red(resultado, carpeta)
+    escritos += escribir_nuevo(resultado, carpeta)
     archivo = carpeta / "resumen.json"
     archivo.write_text(
-        json.dumps(resumen(resultado), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        json.dumps(resumen(resultado), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     escritos.append(archivo)
+    return escritos
+
+
+def escribir_nuevo(resultado: Resultado, carpeta: Path) -> list[Path]:
+    """Las tablas de los métodos nuevos (ver el docstring del módulo)."""
+    escritos: list[Path] = []
+    p = resultado.probabilistico
+    if p is not None:
+        archivo = carpeta / "pronostico_probabilistico.csv"
+        filas = []
+        for f in p.filas:
+            for m in p.momentos:
+                e = f.ensambles[m]
+                filas.append(
+                    [
+                        f.campana,
+                        m,
+                        round(f.llegado),
+                        *(round(float(q)) for q in e.cuantiles_total()),
+                        f"{f.pit(m):.3f}",
+                        round(f.crps(m)),
+                    ]
+                )
+        _csv(
+            archivo,
+            [
+                "campana",
+                "momento",
+                "llegado_t",
+                *(f"p{round(n * 100):02d}_t" for n in NIVELES),
+                "pit",
+                "crps_t",
+            ],
+            filas,
+        )
+        escritos.append(archivo)
+        archivo = carpeta / "calibracion.csv"
+        _csv(
+            archivo,
+            [
+                "momento",
+                "crps_t",
+                "habilidad",
+                *(f"cubre_{round(i * 100)}" for i in INTERVALOS),
+                *(f"cubre_semanas_{round(i * 100)}" for i in INTERVALOS),
+                "ancho_80_t",
+                "campanas",
+            ],
+            [
+                [
+                    m,
+                    round(p.crps_medio(m)),
+                    f"{p.habilidad(m):.3f}",
+                    *(p.cobertura_total(m, i) for i in INTERVALOS),
+                    *(f"{c / t:.3f}" for c, t in (p.cobertura_semanal(m, i) for i in INTERVALOS)),
+                    round(p.ancho_medio(m, 0.8)),
+                    len(p.filas),
+                ]
+                for m in p.momentos
+            ],
+        )
+        escritos.append(archivo)
+    if resultado.curva_turnos:
+        archivo = carpeta / "red_turnos.csv"
+        _csv(
+            archivo,
+            ["turnos", "costo_medio_bs"],
+            [[k, round(v)] for k, v in resultado.curva_turnos.items()],
+        )
+        escritos.append(archivo)
+    fuera = resultado.red_calculada.fuera
+    if fuera is not None and all("enero" in f.alternativas for f in fuera.filas):
+        archivo = carpeta / "red_enero.csv"
+        _csv(
+            archivo,
+            [
+                "campana",
+                "turnos_octubre",
+                "turnos_enero",
+                "silo_enero_t",
+                "costo_octubre_bs",
+                "costo_enero_bs",
+                "costo_perfecto_bs",
+                "sin_atender_octubre_t",
+                "sin_atender_enero_t",
+            ],
+            [
+                [
+                    f.campana,
+                    round(f.turnos),
+                    round(float(f.alternativas["enero"].turnos.sum())),
+                    round(f.alternativas["enero"].silo_t),
+                    round(f.costo["robusto"]),
+                    round(f.alternativas["enero"].costo),
+                    round(f.costo["perfecto"]),
+                    round(f.sin_atender["robusto"]),
+                    round(f.alternativas["enero"].sin_atender),
+                ]
+                for f in fuera.filas
+            ],
+        )
+        escritos.append(archivo)
+    h = resultado.horaria
+    if h is not None:
+        archivo = carpeta / "camiones.csv"
+        columnas = [
+            "muestra",
+            "plan",
+            "dias_cola",
+            "silo_t",
+            "turnos",
+            "costo_semanal_bs",
+            "costo_revisado_bs",
+            "sin_atender_semanal_t",
+            "sin_atender_hora_a_hora_t",
+            "espera_media_h",
+            "parte_espera_12h_o_mas",
+        ]
+
+        def fila(
+            muestra: str, plan: str, dias: str, silo: float, turnos: float, e: Any
+        ) -> list[Any]:
+            return [
+                muestra,
+                plan,
+                dias,
+                round(silo),
+                round(turnos),
+                round(e.costo_semanal_medio),
+                round(e.costo_medio),
+                round(float(e.sin_atender_semanal.mean())),
+                round(e.sin_atender_medio),
+                f"{e.espera_media:.2f}",
+                f"{float(e.parte_mas_12h.mean()):.3f}",
+            ]
+
+        filas = [fila("dentro", "habitual", "", 0, 0, h.habitual)]
+        filas += [
+            fila(
+                "dentro",
+                "revisado" if g.dias_cola == h.elegida else "regla",
+                f"{g.dias_cola:g}",
+                float(g.silo.sum()),
+                float(g.turnos.sum()),
+                g.evaluacion,
+            )
+            for g in h.reglas
+        ]
+        filas += [fila("fuera", n, "", 0, 0, e) for n, e in resultado.fuera_horaria.items()]
+        _csv(archivo, columnas, filas)
+        escritos.append(archivo)
+        archivo = carpeta / "camiones_fila.csv"
+        inicio = resultado.planta.primera_semana
+        sims = h.mostrados
+        horas = next(iter(sims.values())).fila_t
+        if horas is None:
+            raise ValueError("la simulación del año mostrado no guardó la fila hora por hora")
+        cuantiles = {
+            n: (
+                np.quantile(sim.fila_t / sim.camion_t, 0.5, axis=0, method="lower"),
+                np.quantile(sim.fila_t / sim.camion_t, 0.9, axis=0, method="lower"),
+            )
+            for n, sim in sims.items()
+            if sim.fila_t is not None
+        }
+        dias = h.supuestos.dias_semana
+        filas = []
+        for i in range(horas.shape[1]):
+            semana, resto = divmod(i, dias * 24)
+            dia, hora = divmod(resto, 24)
+            filas.append(
+                [
+                    i,
+                    (inicio + timedelta(weeks=semana, days=dia)).isoformat(),
+                    hora,
+                    *(f"{float(q[k][i]):.1f}" for q in cuantiles.values() for k in (0, 1)),
+                ]
+            )
+        _csv(
+            archivo,
+            [
+                "hora",
+                "fecha",
+                "hora_del_dia",
+                *(f"fila_{n}_{q}_camiones" for n in cuantiles for q in ("p50", "p90")),
+            ],
+            filas,
+        )
+        escritos.append(archivo)
     return escritos

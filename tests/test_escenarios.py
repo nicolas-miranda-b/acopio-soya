@@ -9,15 +9,14 @@ import pytest
 
 from acopio.cola import simular_cola
 from acopio.config import DIAS_COLA_OBJETIVO, LLUVIA_PCT
-from acopio.pipeline import Resultado, calcular
+from acopio.pipeline import Resultado
 from acopio.pronostico import capacidad_minima, pronosticar
 from acopio.salidas import resumen
 from acopio.web import cifras_pagina, exportar_web, extremos_pagina
-from conftest import DATOS
 
 
-def test_es_determinista(resultado: Resultado) -> None:
-    assert resumen(calcular(DATOS)) == resumen(resultado)
+def test_es_determinista(resultado: Resultado, otra_corrida: Resultado) -> None:
+    assert resumen(otra_corrida) == resumen(resultado)
 
 
 def test_escenarios_por_lluvia_total(resultado: Resultado) -> None:

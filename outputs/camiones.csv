@@ -1,0 +1,9 @@
+muestra,plan,dias_cola,silo_t,turnos,costo_semanal_bs,costo_revisado_bs,sin_atender_semanal_t,sin_atender_hora_a_hora_t,espera_media_h,parte_espera_12h_o_mas
+dentro,habitual,,0,0,15573139,15761074,5685,6938,7.51,0.324
+dentro,regla,0,1000,13,15093086,15102152,8,68,3.32,0.107
+dentro,revisado,0.5,0,12,15002901,15056494,0,357,4.40,0.169
+dentro,regla,1,0,9,14937837,15157724,0,1466,5.25,0.213
+dentro,regla,2,0,2,14807952,15608290,0,5336,6.69,0.282
+fuera,habitual,,0,0,15578865,15774456,5797,7101,7.47,0.322
+fuera,robusto,1,,,14978632,15204862,112,1620,4.98,0.197
+fuera,revisado,0.5,,,15049088,15098186,134,461,4.25,0.161

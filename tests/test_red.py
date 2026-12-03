@@ -11,7 +11,7 @@ import pytest
 
 from acopio.cola import simular_cola
 from acopio.config import ACOPIO_TERCEROS, PLANTA, SUPUESTOS_RED, ZONAS
-from acopio.pipeline import Resultado, calcular
+from acopio.pipeline import Resultado
 from acopio.red import (
     NOMBRES_PLAN,
     Destino,
@@ -32,7 +32,6 @@ from acopio.red import (
     resumen_red,
     verificar,
 )
-from conftest import DATOS
 
 Matriz = npt.NDArray[np.float64]
 
@@ -465,8 +464,8 @@ def test_la_cola_con_tope_a_mano() -> None:
 # --- Salidas y determinismo ---------------------------------------------------------------------
 
 
-def test_la_red_es_determinista(resultado: Resultado) -> None:
-    otra = calcular(DATOS)
+def test_la_red_es_determinista(resultado: Resultado, otra_corrida: Resultado) -> None:
+    otra = otra_corrida
     inicio = resultado.planta.primera_semana
     a = resumen_red(resultado.red_calculada, inicio, detalle=True)
     b = resumen_red(otra.red_calculada, inicio, detalle=True)

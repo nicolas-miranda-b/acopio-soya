@@ -30,3 +30,24 @@ def sin_red(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(scope="session")
 def resultado() -> Resultado:
     return calcular(DATOS)
+
+
+@pytest.fixture(scope="session")
+def otra_corrida() -> Resultado:
+    """Una segunda corrida completa, para comprobar que dos corridas dan lo mismo."""
+    return calcular(DATOS)
+
+
+@pytest.fixture
+def cli_sin_recalcular(monkeypatch: pytest.MonkeyPatch, resultado: Resultado) -> None:
+    """La línea de comandos usa el cálculo de la sesión en vez de rehacerlo (tarda un minuto).
+
+    Lo que se prueba es lo que escribe cada comando; que el cálculo sea determinista lo prueban
+    ``test_es_determinista`` y ``test_la_red_es_determinista`` con ``otra_corrida``.
+    """
+
+    def calcular_ya_hecho(datos: Path, **_: Any) -> Resultado:
+        assert Path(datos) == DATOS
+        return resultado
+
+    monkeypatch.setattr("acopio.cli.calcular", calcular_ya_hecho)

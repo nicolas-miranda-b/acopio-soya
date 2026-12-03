@@ -1,4 +1,7 @@
-"""Línea de comandos: ``python -m acopio {build,report,export-web,bajar-lluvia}``.
+"""Línea de comandos: ``python -m acopio <comando>`` (``--help`` los lista).
+
+``reproducir`` hace lo mismo que ``build``, ``report`` y ``export-web`` seguidos, pero calcula una
+sola vez (el cálculo completo tarda entre un minuto y medio y dos).
 
 Las rutas por defecto son relativas a la carpeta del repo, desde donde se corre ``make``.
 """
@@ -13,7 +16,9 @@ from pathlib import Path
 
 from acopio.figuras import todas
 from acopio.nasa_power import bajar_lluvia, cargar_lluvia
-from acopio.pipeline import calcular
+from acopio.oni import ARCHIVO as ARCHIVO_ONI
+from acopio.oni import obtener as obtener_oni
+from acopio.pipeline import Resultado, calcular
 from acopio.reporte import actualizar_readme, reporte_md
 from acopio.salidas import escribir_todo, resumen
 from acopio.web import (
@@ -27,22 +32,22 @@ from acopio.web import (
 DATOS = Path("data/lluvia_scz.json")
 
 
-def _build(args: argparse.Namespace) -> int:
-    resultado = calcular(args.datos)
+def _build(args: argparse.Namespace, resultado: Resultado | None = None) -> int:
+    resultado = calcular(args.datos) if resultado is None else resultado
     for archivo in escribir_todo(resultado, args.salida):
         print(f"  {archivo}")
     print(f"Modelo elegido: {resultado.elegido.modelo.titulo.lower()}. {resultado.motivo}")
     return 0
 
 
-def _report(args: argparse.Namespace) -> int:
-    resultado = calcular(args.datos)
+def _report(args: argparse.Namespace, resultado: Resultado | None = None) -> int:
+    resultado = calcular(args.datos) if resultado is None else resultado
     cifras = resumen(resultado)
     for archivo in todas(resultado, args.img):
         print(f"  {archivo}")
     destino = args.salida / "reporte.md"
     destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_text(reporte_md(cifras), encoding="utf-8")
+    destino.write_text(reporte_md(cifras), encoding="utf-8", newline="\n")
     print(f"  {destino}")
     if args.readme is not None:
         cambio = actualizar_readme(args.readme, cifras)
@@ -50,8 +55,8 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
-def _export_web(args: argparse.Namespace) -> int:
-    datos = exportar_web(calcular(args.datos))
+def _export_web(args: argparse.Namespace, resultado: Resultado | None = None) -> int:
+    datos = exportar_web(calcular(args.datos) if resultado is None else resultado)
     escribir_web(datos, args.destino)
     print(f"  {args.destino}")
     if args.comparar is None:
@@ -77,6 +82,22 @@ def _export_web(args: argparse.Namespace) -> int:
             print(f"    {ruta}")
     else:
         print("Mismos valores en las claves de hoy: lo que ya usa la página no cambia.")
+    return 0
+
+
+def _reproducir(args: argparse.Namespace) -> int:
+    resultado = calcular(args.datos)
+    for paso in (_build, _report, _export_web):
+        codigo = paso(args, resultado)
+        if codigo != 0:
+            return codigo
+    return 0
+
+
+def _bajar_oni(args: argparse.Namespace) -> int:
+    datos = obtener_oni(args.destino, refrescar=args.refrescar)
+    ultima = max(datos, key=lambda clave: (clave[1], clave[0]))
+    print(f"  {args.destino}: {len(datos)} temporadas (la última: {ultima[0]} {ultima[1]})")
     return 0
 
 
@@ -127,6 +148,24 @@ def parser() -> argparse.ArgumentParser:
         help="JSON actual de la página con el que comparar claves",
     )
     web.set_defaults(funcion=_export_web)
+
+    todo = sub.add_parser(
+        "reproducir", help="build + report + export-web con un solo cálculo (lo que corre la CI)"
+    )
+    todo.add_argument("--datos", type=Path, default=DATOS)
+    todo.add_argument("--salida", type=Path, default=Path("outputs"))
+    todo.add_argument("--img", type=Path, default=Path("docs/img"))
+    todo.add_argument("--readme", type=Path, default=Path("README.md"))
+    todo.add_argument("--destino", type=Path, default=Path("outputs/web/agro.json"))
+    todo.add_argument("--comparar", type=Path, default=Path("data/referencia/agro.json"))
+    todo.set_defaults(funcion=_reproducir)
+
+    oni = sub.add_parser("bajar-oni", help="el índice ONI de la NOAA en data/noaa/ (con caché)")
+    oni.add_argument("--destino", type=Path, default=ARCHIVO_ONI)
+    oni.add_argument(
+        "--refrescar", action="store_true", help="volver a pedirlo a la NOAA aunque esté guardado"
+    )
+    oni.set_defaults(funcion=_bajar_oni)
 
     lluvia = sub.add_parser("bajar-lluvia", help="rearma data/lluvia_scz.json desde NASA POWER")
     lluvia.add_argument("--cache", type=Path, default=Path("data/nasa_power"))

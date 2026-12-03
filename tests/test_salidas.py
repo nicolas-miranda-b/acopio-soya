@@ -15,6 +15,7 @@ from acopio.salidas import resumen
 from conftest import DATOS
 
 
+@pytest.mark.usefixtures("cli_sin_recalcular")
 def test_build_escribe_las_tablas(tmp_path: Path) -> None:
     assert main(["build", "--datos", str(DATOS), "--salida", str(tmp_path)]) == 0
     nombres = {p.name for p in tmp_path.iterdir()}
@@ -33,6 +34,13 @@ def test_build_escribe_las_tablas(tmp_path: Path) -> None:
         "red_campanas.csv",
         "red_sensibilidad.csv",
         "red.json",
+        "pronostico_probabilistico.csv",
+        "calibracion.csv",
+        "red_turnos.csv",
+        "red_enero.csv",
+        "camiones.csv",
+        "camiones_fila.csv",
+        "camiones_sensibilidad.csv",
     } <= nombres
     with (tmp_path / "semanas_normal.csv").open(encoding="utf-8") as archivo:
         filas = list(csv.DictReader(archivo))
@@ -56,6 +64,7 @@ def test_build_escribe_las_tablas(tmp_path: Path) -> None:
     assert red["unidad"] == "t"
 
 
+@pytest.mark.usefixtures("cli_sin_recalcular")
 def test_report_dibuja_y_escribe(tmp_path: Path) -> None:
     img, salida = tmp_path / "img", tmp_path / "out"
     readme = tmp_path / "README.md"
@@ -70,6 +79,12 @@ def test_report_dibuja_y_escribe(tmp_path: Path) -> None:
         "produccion_lluvia.png",
         "planes.png",
         "uso_capacidad.png",
+        "abanico.png",
+        "calibracion.png",
+        "costo_turnos.png",
+        "cola_horaria.png",
+        "sensibilidad_horaria.png",
+        "decidir_cuando.png",
     }
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in img.iterdir())
     reporte = (salida / "reporte.md").read_text(encoding="utf-8")
@@ -105,3 +120,23 @@ def test_actualizar_readme_es_idempotente(tmp_path: Path, resultado: Resultado) 
     cifras = resumen(resultado)
     assert actualizar_readme(readme, cifras) is True
     assert actualizar_readme(readme, cifras) is False
+
+
+def test_actualizar_readme_llena_la_portada_y_lo_nuevo(
+    tmp_path: Path, resultado: Resultado
+) -> None:
+    from acopio.reporte_nuevo import NUEVO, PORTADA
+
+    readme = tmp_path / "README.md"
+    readme.write_text(
+        f"# T\n\n{PORTADA[0]}\nviejo\n{PORTADA[1]}\n\n{INICIO}\n{FIN}\n\n{NUEVO[0]}\n{NUEVO[1]}\n",
+        encoding="utf-8",
+    )
+    assert actualizar_readme(readme, resumen(resultado)) is True
+    texto = readme.read_text(encoding="utf-8")
+    assert "viejo" not in texto
+    assert "**La decisión: antes de la cosecha, reservar" in texto
+    for seccion in ("## Pronóstico probabilístico", "## La fila hora por hora", "### Galería"):
+        assert seccion in texto
+    assert texto.index(PORTADA[1]) < texto.index(INICIO) < texto.index(NUEVO[0])
+    assert "\r\n" not in readme.read_bytes().decode("utf-8")

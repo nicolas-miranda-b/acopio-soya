@@ -14,6 +14,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from acopio import reporte_nuevo as rn
 from acopio import reporte_red as rr
 from acopio.formato import miles_t, millones, num, pct
 
@@ -288,7 +289,7 @@ def _datos_y_licencias(r: dict[str, Any]) -> list[str]:
     return [
         "## Datos y licencias",
         "",
-        "Tres clases de cifras, que no valen lo mismo:",
+        "Las cifras no valen todas lo mismo: el clima es real, el resto es simulado o supuesto.",
         "",
         _tabla(
             ["", "Qué es", "Origen y licencia"],
@@ -300,6 +301,14 @@ def _datos_y_licencias(r: dict[str, Any]) -> list[str]:
                     f"**Real.** {datos['fuente']}, comunidad {datos['comunidad']}, reanálisis "
                     "MERRA-2 corregido ([`data/LEEME.md`](data/LEEME.md)). Uso libre citando la "
                     "fuente.",
+                ],
+                [
+                    "**El Niño observado**",
+                    "Índice Oceánico de El Niño (ONI), anomalía de la temperatura del mar en "
+                    "Niño 3.4, de agosto a octubre de cada año.",
+                    "**Real.** NOAA Climate Prediction Center, ERSST.v5 "
+                    "([`data/noaa/oni.ascii.txt`](data/noaa/oni.ascii.txt)). Dominio público "
+                    "(gobierno de los Estados Unidos).",
                 ],
                 [
                     "**Volúmenes simulados**",
@@ -318,6 +327,13 @@ def _datos_y_licencias(r: dict[str, Any]) -> list[str]:
                     "**Supuestos** con nombre (tabla de Método). El ahorro es lo que da el "
                     "modelo con esos supuestos en campañas que ocurrieron, no un ahorro medido.",
                 ],
+                [
+                    "**Camiones simulados**",
+                    "Hora de llegada en el día, variación entre días, paciencia en la fila y "
+                    "ritmo de descarga de día y de noche.",
+                    "**Supuestos** ([`config.SupuestosCamiones`](src/acopio/config.py)); las "
+                    "llegadas se sortean con semilla fija.",
+                ],
             ],
             alinear="lll",
         ),
@@ -326,7 +342,8 @@ def _datos_y_licencias(r: dict[str, Any]) -> list[str]:
         f"semanas de 2025 desde el lunes {fecha(planta['primera_semana'])}.",
         "",
         "Lluvia: *These data were obtained from the NASA Langley Research Center (LaRC) POWER "
-        "Project funded through the NASA Earth Science/Applied Science Program.* Código bajo "
+        "Project funded through the NASA Earth Science/Applied Science Program.* El Niño: "
+        "*NOAA Climate Prediction Center, Oceanic Niño Index (ONI), ERSST.v5.* Código bajo "
         "licencia MIT ([`LICENSE`](LICENSE)).",
         "",
         "![Lluvia de noviembre a marzo por zona y campaña, con los escenarios marcados]"
@@ -371,6 +388,17 @@ def _metodo(r: dict[str, Any]) -> list[str]:
         "si dos contratos cuestan lo mismo, se elige el que menos grano deja esperando y, si aún "
         "empatan, el que pone bolsas y turnos en las primeras zonas y semanas de la lista. "
         + rr.frase_pesos(r),
+        *(
+            [
+                "8. **Revisión hora por hora**: el programa de 7 se resuelve con "
+                f"{len(r['decision_revisada']['reglas_comparadas'])} colas toleradas y cada plan "
+                "se pasa por una simulación de la fila en la balanza, camión por camión; se "
+                "recomienda la regla de menor costo una vez cobrada la soya que se va de la fila "
+                "(La fila hora por hora)."
+            ]
+            if rn.hay_revision(r)
+            else []
+        ),
         "",
         "El costo esperado, el valor de la información y el ahorro del robusto son promedios "
         f"sobre las {n_campanas} campañas, así que no dependen de qué campaña "
@@ -456,8 +484,11 @@ def _validacion(r: dict[str, Any]) -> list[str]:
         "![Rendimiento según la lluvia con los tres modelos y su error dejando cada campaña "
         "fuera](docs/img/modelos.png)",
         "",
-        f"**La decisión en las {hist['campanas']} campañas.** Cada campaña con su cosecha "
-        "pronosticada, operada con lo que contrata cada plan (Bs y t por campaña):",
+        f"**{'El programa semanal' if rn.hay_revision(r) else 'La decisión'} en las "
+        f"{hist['campanas']} campañas.** Cada campaña con su cosecha "
+        "pronosticada, operada con lo que contrata cada plan"
+        + (", en la cuenta semanal" if rn.hay_revision(r) else "")
+        + " (Bs y t por campaña):",
         "",
         rr.tabla_historia(r),
         "",
@@ -487,16 +518,25 @@ def _fuera(r: dict[str, Any]) -> list[str]:
         return []
     n = fuera["n_campanas"]
     elegido = NOMBRES_MODELO[r["modelo_elegido"]["modelo"]].lower()
+    revision = rn.hay_revision(r)
     return [
-        f"**La decisión fuera de muestra.** Para cada una de las {n} campañas, el modelo "
+        f"**{'El programa semanal' if revision else 'La decisión'} fuera de muestra.** Para cada "
+        f"una de las {n} campañas, el modelo "
         f"({elegido}) se ajusta sin ella, se pronostican las otras {n - 1} y se decide con ellas "
         "el silo y los turnos; después la campaña se opera con lo que de verdad cosechó (el "
-        "rendimiento simulado, con su ruido, no el pronosticado). Bs y t por campaña:",
+        "rendimiento simulado, con su ruido, no el pronosticado). Bs y t por campaña"
+        + (", en la cuenta semanal:" if revision else ":"),
         "",
         rr.tabla_fuera(r),
         "",
         "No es una prueba en el tiempo: para decidir una campaña se usan también las que vinieron "
-        "después. El detalle por campaña está en `outputs/red_fuera.csv`.",
+        "después. El detalle por campaña está en `outputs/red_fuera.csv`."
+        + (
+            " La misma prueba para los turnos recomendados, con la fila hora por hora cobrada, "
+            "está en «La fila hora por hora»."
+            if revision
+            else ""
+        ),
         "",
     ]
 
@@ -505,14 +545,16 @@ def _sensibilidad(r: dict[str, Any]) -> list[str]:
     return [
         "## Sensibilidad",
         "",
-        "**La decisión con otros supuestos** (el robusto se vuelve a decidir sobre las "
+        f"**{'El programa semanal' if rn.hay_revision(r) else 'La decisión'} con otros "
+        "supuestos** (el robusto se vuelve a decidir sobre las "
         f"{r['datos']['n_campanas']} campañas con cada cambio; ahorro y valor de la información "
-        "promedio por campaña):",
+        "promedio por campaña" + (", en la cuenta semanal):" if rn.hay_revision(r) else "):"),
         "",
         rr.tabla_sensibilidad(r),
         "",
         rr.frase_sensibilidad(r),
         "",
+        *([rn.nota_sensibilidad_costos(r), ""] if rn.hay_revision(r) else []),
         "**Lluvia**: soya que llega a la planta si la lluvia de la campaña cambia:",
         "",
         tabla_lluvia(r),
@@ -530,18 +572,40 @@ def _sensibilidad(r: dict[str, Any]) -> list[str]:
     ]
 
 
+def _decision(r: dict[str, Any]) -> list[str]:
+    """La recomendación y, si la revisión hora por hora la cambió, el paso intermedio.
+
+    Con revisión: primero los turnos recomendados (``rn.recomendacion_revisada``) y después lo
+    que pedía el programa semanal, presentado como el paso que los explica. Sin revisión, el
+    programa semanal es la recomendación.
+    """
+    revision = rn.hay_revision(r)
+    return [
+        *(rn.recomendacion_revisada(r) if revision else []),
+        rr.frase_decision(r, semanal=revision),
+        "",
+        *rr.puntos_recomendacion(r, semanal=revision),
+    ]
+
+
 def _recomendacion(r: dict[str, Any]) -> list[str]:
     red = r["red"]
+    revision = rn.hay_revision(r)
     return [
         "## Recomendación",
         "",
-        rr.frase_decision(r),
+        *_decision(r),
         "",
-        *rr.puntos_recomendacion(r),
-        "",
-        "Los tres planes en los tres escenarios que se muestran y en promedio sobre las "
+        "Los tres planes "
+        + ("de la cuenta semanal " if revision else "")
+        + "en los tres escenarios que se muestran y en promedio sobre las "
         f"{r['datos']['n_campanas']} campañas, en Bs y t de la campaña (12 semanas de llegada): "
-        "**costo total en millones de Bs · soya sin atender**.",
+        "**costo total en millones de Bs · soya sin atender**."
+        + (
+            f" El robusto es el programa semanal de {red['decision']['turnos_total']} turnos."
+            if revision
+            else ""
+        ),
         "",
         rr.tabla_planes(r),
         "",
@@ -554,10 +618,16 @@ def _recomendacion(r: dict[str, Any]) -> list[str]:
         rr.tabla_desglose(r, "normal"),
         "",
         "![Costo y soya sin atender de los planes habitual, robusto y perfecto en los tres "
-        "escenarios](docs/img/planes.png)",
-        "",
-        "![Uso de la capacidad semana a semana con el plan robusto: planta, turnos extra, acopio "
-        "de terceros y cola](docs/img/uso_capacidad.png)",
+        "escenarios" + (", en la cuenta semanal" if revision else "") + "](docs/img/planes.png)",
+        *(
+            []
+            if revision
+            else [
+                "",
+                "![Uso de la capacidad semana a semana con el plan robusto: planta, turnos "
+                "extra, acopio de terceros y cola](docs/img/uso_capacidad.png)",
+            ]
+        ),
     ]
 
 
@@ -585,14 +655,26 @@ def bloque_readme(r: dict[str, Any]) -> str:
 
 
 def actualizar_readme(readme: Path, r: dict[str, Any]) -> bool:
-    """Reemplaza el bloque de resultados. Devuelve si el archivo cambió."""
+    """Reemplaza los bloques de resultados. Devuelve si el archivo cambió.
+
+    El bloque ``cifras`` es obligatorio; los de la portada y de los métodos nuevos
+    (``reporte_nuevo``) se reemplazan si están.
+    """
     texto = readme.read_text(encoding="utf-8")
     patron = re.compile(re.escape(INICIO) + ".*?" + re.escape(FIN), re.DOTALL)
     if not patron.search(texto):
         raise ValueError(f"{readme} no tiene el bloque {INICIO} … {FIN}")
     nuevo = patron.sub(lambda _m: bloque_readme(r), texto)
+    if "cola_horaria" in r:
+        for (inicio, fin), texto_bloque in (
+            (rn.PORTADA, rn.bloque_portada(r)),
+            (rn.NUEVO, rn.bloque_nuevo(r)),
+        ):
+            hallado = re.search(re.escape(inicio) + ".*?" + re.escape(fin), nuevo, re.DOTALL)
+            if hallado:
+                nuevo = nuevo[: hallado.start()] + texto_bloque + nuevo[hallado.end() :]
     if nuevo != texto:
-        readme.write_text(nuevo, encoding="utf-8")
+        readme.write_text(nuevo, encoding="utf-8", newline="\n")
     return nuevo != texto
 
 
@@ -615,6 +697,7 @@ def reporte_md(r: dict[str, Any], img: str = "../docs/img") -> str:
         ],
     )
     pagina = r["pagina"]
+    semanal = "El programa semanal" if rn.hay_revision(r) else "La decisión"
     return "\n".join(
         [
             "# Reporte: pronóstico de acopio de soya",
@@ -673,9 +756,7 @@ def reporte_md(r: dict[str, Any], img: str = "../docs/img") -> str:
             "",
             "> " + r["red"]["aviso"],
             "",
-            rr.frase_decision(r),
-            "",
-            *rr.puntos_recomendacion(r),
+            *(linea.replace("(docs/img/", f"({img}/") for linea in _decision(r)),
             "",
             "### Supuestos",
             "",
@@ -683,7 +764,9 @@ def reporte_md(r: dict[str, Any], img: str = "../docs/img") -> str:
             "",
             rr.tabla_zonas(r),
             "",
-            "### Los tres planes (millones de Bs · t sin atender)",
+            "### Los tres planes"
+            + (" de la cuenta semanal" if rn.hay_revision(r) else "")
+            + " (millones de Bs · t sin atender)",
             "",
             rr.tabla_planes(r),
             "",
@@ -693,23 +776,28 @@ def reporte_md(r: dict[str, Any], img: str = "../docs/img") -> str:
             "",
             f"![Costo y soya sin atender por plan]({img}/planes.png)",
             "",
-            f"![Uso de la capacidad con el plan robusto]({img}/uso_capacidad.png)",
-            "",
-            "### La decisión en todas las campañas",
+            *(
+                []
+                if rn.hay_revision(r)
+                else [f"![Uso de la capacidad con el plan robusto]({img}/uso_capacidad.png)", ""]
+            ),
+            f"### {semanal} en todas las campañas",
             "",
             rr.tabla_historia(r),
             "",
             *(
-                ["### La decisión fuera de muestra", "", rr.tabla_fuera(r), ""]
+                [f"### {semanal} fuera de muestra", "", rr.tabla_fuera(r), ""]
                 if r["red"].get("fuera_de_muestra")
                 else []
             ),
-            "### Sensibilidad de la decisión",
+            "### Sensibilidad "
+            + ("del programa semanal" if rn.hay_revision(r) else "de la decisión"),
             "",
             rr.tabla_sensibilidad(r),
             "",
             rr.frase_sensibilidad(r),
             "",
+            *([rn.nota_sensibilidad_costos(r), ""] if rn.hay_revision(r) else []),
             "## Lo que muestra la demo web",
             "",
             f"{pagina['nota']} La página elige las campañas igual que el repo. La última columna "
@@ -717,5 +805,6 @@ def reporte_md(r: dict[str, Any], img: str = "../docs/img") -> str:
             "",
             tabla_pagina(r),
             "",
+            *([rn.secciones_nuevas(r, img), ""] if "cola_horaria" in r else []),
         ]
     )

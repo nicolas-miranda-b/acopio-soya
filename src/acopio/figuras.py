@@ -527,8 +527,14 @@ def planes(resultado: Resultado, archivo: Path) -> Path:
             ncol=3,
             bbox_to_anchor=(0.5, -0.08),
         )
+        revisado = resultado.horaria is not None and resultado.horaria.elegida != (
+            resultado.horaria.caso
+        )
         fig.suptitle(
-            "Los tres planes en cada escenario (red de acopio simulada)",
+            "Los tres planes de la cuenta semanal en cada escenario: el robusto es el programa "
+            f"de {num(float(r.robusto.turnos.sum()))} turnos, antes de la revisión hora por hora"
+            if revisado
+            else "Los tres planes en cada escenario (red de acopio simulada)",
             x=0.015,
             y=0.995,
             ha="left",
@@ -549,13 +555,33 @@ def planes(resultado: Resultado, archivo: Path) -> Path:
         return _guardar(fig, archivo)
 
 
-def uso_capacidad(resultado: Resultado, archivo: Path, plan: str = "robusto") -> Path:
-    """Semana a semana: dónde se recibe la soya con el plan robusto, contra la capacidad."""
+def uso_capacidad(resultado: Resultado, archivo: Path) -> Path:
+    """Semana a semana: dónde se recibe la soya con lo que se recomienda contratar.
+
+    Dibuja el plan de la regla que eligió la revisión hora por hora (``horaria.planes_elegida``)
+    en los tres escenarios; si la revisión no cambió la regla o no está, el robusto del caso. Es
+    la cuenta semanal del plan: la fila dentro de la semana no se ve aquí.
+    """
     r = resultado.red_calculada
-    red = r.red
     planta = resultado.planta
     escenarios = list(r.campanas_escenario)
-    columnas = {n: uso(r.planes[plan][n], red) for n in escenarios}
+    h = resultado.horaria
+    revisado = (
+        h is not None
+        and h.elegida != h.caso
+        and resultado.red_revisada is not None
+        and all(c in h.planes_elegida for c in r.campanas_escenario.values())
+    )
+    if revisado and h is not None and resultado.red_revisada is not None:
+        red = resultado.red_revisada
+        planes = {n: h.planes_elegida[c] for n, c in r.campanas_escenario.items()}
+        regla = h.regla(h.elegida)
+        silo, turnos = float(regla.silo.sum()), float(regla.turnos.sum())
+    else:
+        red = r.red
+        planes = {n: r.planes["robusto"][n] for n in escenarios}
+        silo, turnos = float(r.robusto.silo.sum()), float(r.robusto.turnos.sum())
+    columnas = {n: uso(planes[n], red) for n in escenarios}
     base = red.destinos[red.turnos_en].capacidad_semana
     tope = (
         max(
@@ -619,7 +645,7 @@ def uso_capacidad(resultado: Resultado, archivo: Path, plan: str = "robusto") ->
             ax.set_xticks(semanas[::2], [_fecha(f) for f in fechas[::2]])
             ax.set_ylim(0, tope)
             ax.yaxis.set_major_formatter(FuncFormatter(_miles))
-            p = r.planes[plan][nombre]
+            p = planes[nombre]
             ax.set_title(
                 f"{TITULO_ESCENARIO[nombre]} · campaña {r.campanas_escenario[nombre]}", pad=20
             )
@@ -665,24 +691,58 @@ def uso_capacidad(resultado: Resultado, archivo: Path, plan: str = "robusto") ->
                 )
             )
         fig.legend(handles=manijas, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.11))
-        silo = float(r.robusto.silo.sum())
-        contratado = f"{num(float(r.robusto.turnos.sum()))} turnos extra" + (
+        contratado = f"{num(turnos)} turnos extra" + (
             f" y {num(silo)} t de silo bolsa" if silo else ", sin silo bolsa"
         )
+        base_planta = red.destinos[red.turnos_en].capacidad_semana
+        se_usan = {
+            n: float((columnas[n]["planta_t"] - base_planta).max()) > 0.5 for n in escenarios
+        }
+        usan = [f"el {TITULO_ESCENARIO[n].lower()}" for n in escenarios if se_usan[n]]
+        sobran = [f"el {TITULO_ESCENARIO[n].lower()}" for n in escenarios if not se_usan[n]]
+        if not usan:
+            lectura = "en ninguno de los tres años hacen falta"
+        elif not sobran:
+            lectura = "se usan en los tres años"
+        else:
+            lectura = (
+                f"se usan en {' y en '.join(usan)}; en {' y en '.join(sobran)} quedan sin usar"
+            )
         fig.suptitle(
-            f"Uso de la capacidad semana a semana con el plan robusto ({contratado}, "
-            "contratados antes de la cosecha)",
+            (
+                f"Los {num(turnos)} turnos recomendados, semana a semana: {lectura}"
+                if revisado
+                else f"El plan robusto, semana a semana: los turnos {lectura}"
+            ),
             x=0.06,
+            y=0.995,
             ha="left",
             fontweight="bold",
             fontsize=10.5,
         )
-        fig.tight_layout(rect=(0, 0.07, 1, 1))
+        fig.text(
+            0.06,
+            0.935,
+            f"Cuenta semanal del plan con {contratado}"
+            + (
+                f" (cola tolerada de {'medio' if h.elegida == 0.5 else num(h.elegida, 1)} día "
+                "al cierre de la semana). La fila dentro de la semana no se ve aquí."
+                if revisado and h is not None
+                else "."
+            ),
+            ha="left",
+            va="top",
+            fontsize=8.5,
+            color=TINTA_2,
+        )
+        fig.tight_layout(rect=(0, 0.07, 1, 0.92))
         return _guardar(fig, archivo)
 
 
 def todas(resultado: Resultado, carpeta: Path) -> list[Path]:
-    """Dibuja las siete figuras."""
+    """Dibuja las siete figuras de siempre y las seis de los métodos nuevos (``galeria``)."""
+    from acopio import galeria  # importa este módulo: se carga recién aquí
+
     return [
         lluvia_campanas(resultado, carpeta / "lluvia_campanas.png"),
         modelos(resultado, carpeta / "modelos.png"),
@@ -691,4 +751,5 @@ def todas(resultado: Resultado, carpeta: Path) -> list[Path]:
         produccion_lluvia(resultado, carpeta / "produccion_lluvia.png"),
         planes(resultado, carpeta / "planes.png"),
         uso_capacidad(resultado, carpeta / "uso_capacidad.png"),
+        *galeria.todas(resultado, carpeta),
     ]

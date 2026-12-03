@@ -1,0 +1,10 @@
+clave,supuesto,cambio,perfil,variacion_diaria,paciencia_h,replicas,dias_cola_elegida,turnos_elegidos,silo_elegido_t,ahorro_frente_a_semanal_dentro_bs,ahorro_frente_a_semanal_fuera_bs,sin_atender_semanal_t,sin_atender_revisada_t,espera_media_semanal_h,espera_media_revisada_h,gana_la_revisada
+caso,Caso,,tarde,0.3,24,20,0.5,12,0,106960,104993,1541,393,4.90,4.12,si
+perfil_recepcion,Perfil del día,cargado a la tarde → parejo de 6 a 22 h,parejo_recepcion,0.3,24,20,0.5,12,0,91765,84882,1285,271,4.20,3.33,si
+perfil_24h,Perfil del día,cargado a la tarde → parejo las 24 h,parejo_24h,0.3,24,20,0.5,12,0,148351,136050,1965,610,6.08,5.38,si
+variacion_0,Variación entre días,±30 % → todos los días iguales,tarde,0,24,20,0.5,12,0,81736,85799,1160,140,4.42,3.54,si
+variacion_50,Variación entre días,±30 % → ±50 %,tarde,0.5,24,20,0,13,1000,115036,104828,2470,1324,5.40,4.77,si
+paciencia_12,Paciencia en la fila,24 h → 12 h,tarde,0.3,12,20,0,13,1000,135351,126436,5748,4457,1.91,1.81,si
+paciencia_36,Paciencia en la fila,24 h → 36 h,tarde,0.3,36,20,0.5,12,0,28645,20213,736,154,5.54,4.33,si
+paciencia_48,Paciencia en la fila,24 h → 48 h,tarde,0.3,48,20,1,9,0,-64568,-70357,113,134,5.99,4.35,no
+parejo,Perfil y variación,parejo de 6 a 22 h y todos los días iguales,parejo_recepcion,0,24,20,0.5,12,0,45283,50498,918,134,3.64,2.66,si

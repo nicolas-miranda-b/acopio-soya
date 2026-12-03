@@ -16,7 +16,9 @@
   en cada momento), ``calibracion.csv`` (CRPS, habilidad y cobertura por momento),
   ``red_turnos.csv`` (costo según los turnos reservados), ``red_enero.csv`` (decidir en octubre o
   en enero, fuera de muestra), ``camiones.csv`` (las reglas revisadas hora por hora, dentro y
-  fuera de muestra) y ``camiones_fila.csv`` (la fila hora por hora del año normal).
+  fuera de muestra), ``camiones_fila.csv`` (la fila hora por hora del año normal) y
+  ``camiones_sensibilidad.csv`` (la regla que elige la simulación y lo que vale la recomendada
+  frente al programa semanal con otros supuestos de llegada horaria).
 """
 
 from __future__ import annotations
@@ -756,4 +758,52 @@ def escribir_nuevo(resultado: Resultado, carpeta: Path) -> list[Path]:
             filas,
         )
         escritos.append(archivo)
+        if resultado.sensibilidad_horaria:
+            archivo = carpeta / "camiones_sensibilidad.csv"
+            contrato = {g.dias_cola: (float(g.turnos.sum()), float(g.silo.sum())) for g in h.reglas}
+            _csv(
+                archivo,
+                [
+                    "clave",
+                    "supuesto",
+                    "cambio",
+                    "perfil",
+                    "variacion_diaria",
+                    "paciencia_h",
+                    "replicas",
+                    "dias_cola_elegida",
+                    "turnos_elegidos",
+                    "silo_elegido_t",
+                    "ahorro_frente_a_semanal_dentro_bs",
+                    "ahorro_frente_a_semanal_fuera_bs",
+                    "sin_atender_semanal_t",
+                    "sin_atender_revisada_t",
+                    "espera_media_semanal_h",
+                    "espera_media_revisada_h",
+                    "gana_la_revisada",
+                ],
+                [
+                    [
+                        f.supuesto.clave,
+                        f.supuesto.grupo,
+                        f.supuesto.cambio,
+                        f.supuesto.perfil,
+                        f"{f.supuesto.supuestos.variacion_diaria:g}",
+                        f.supuesto.supuestos.paciencia_h,
+                        f.replicas,
+                        f"{f.elegida:g}",
+                        round(contrato[f.elegida][0]),
+                        round(contrato[f.elegida][1]),
+                        round(f.ahorro_dentro),
+                        round(f.ahorro_fuera),
+                        round(f.semanal.sin_atender_medio),
+                        round(f.revisada.sin_atender_medio),
+                        f"{f.semanal.espera_media:.2f}",
+                        f"{f.revisada.espera_media:.2f}",
+                        "si" if f.gana else "no",
+                    ]
+                    for f in resultado.sensibilidad_horaria
+                ],
+            )
+            escritos.append(archivo)
     return escritos

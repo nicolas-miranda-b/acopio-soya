@@ -1,7 +1,7 @@
 """Línea de comandos: ``python -m acopio <comando>`` (``--help`` los lista).
 
 ``reproducir`` hace lo mismo que ``build``, ``report`` y ``export-web`` seguidos, pero calcula una
-sola vez (el cálculo completo tarda alrededor de un minuto y medio).
+sola vez (el cálculo completo tarda entre un minuto y medio y dos).
 
 Las rutas por defecto son relativas a la carpeta del repo, desde donde se corre ``make``.
 """

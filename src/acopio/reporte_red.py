@@ -96,7 +96,7 @@ def _ordinal(n: int) -> str:
     return ORDINALES[n - 1] if 1 <= n <= len(ORDINALES) else f"número {n}"
 
 
-def _frase_turnos(red: dict[str, Any]) -> str | None:
+def _frase_turnos(red: dict[str, Any], *, semanal: bool = False) -> str | None:
     """Por qué esa cantidad de turnos: lo que ahorra el último y lo que ahorraría uno más."""
     dec = red["decision"]
     e = dec.get("explicacion")
@@ -107,7 +107,8 @@ def _frase_turnos(red: dict[str, Any]) -> str | None:
     n = dec["n_campanas"]
     sube_menos = e["costo_un_turno_menos_bs"] - e["costo_bs"]
     partes = [
-        f"- **Por qué {total} turnos:** un turno cuesta Bs {num(turno)} en todas las campañas y "
+        f"- **Por qué {total} turnos{' en la cuenta semanal' if semanal else ''}:** un turno "
+        f"cuesta Bs {num(turno)} en todas las campañas y "
         "recibe soya solo en las que aprietan (con los "
         f"{total}, en {e['campanas_que_usan_turnos']} de {n}). El {_ordinal(total)} ahorra en "
         f"promedio Bs {num(turno + sube_menos)} por campaña en flete, tarifa del tercero y soya "
@@ -136,7 +137,7 @@ def _frase_turnos(red: dict[str, Any]) -> str | None:
     return "".join(partes)
 
 
-def _frase_fuera(red: dict[str, Any]) -> str | None:
+def _frase_fuera(red: dict[str, Any], *, semanal: bool = False) -> str | None:
     """La decisión rehecha sin cada campaña: en cuántas no alcanza y cuánto ahorra."""
     fuera = red.get("fuera_de_muestra")
     if not fuera:
@@ -149,14 +150,15 @@ def _frase_fuera(red: dict[str, Any]) -> str | None:
         turnos_texto = f"se habrían reservado {rango['min']} turnos en todas"
     else:
         turnos_texto = f"los turnos que se habrían reservado van de {rango['min']} a {rango['max']}"
+    cuenta = " en la cuenta semanal" if semanal else ""
     if no_alcanza:
         detalle = _lista([f"{c}: {num(t)} t sin atender" for c, t in no_alcanza.items()])
         titulo = (
-            f"**Probada fuera de muestra, queda corta en {len(cortas['robusto'])} de las {n} "
-            f"campañas** ({detalle})"
+            f"**Probada fuera de muestra{cuenta}, queda corta en {len(cortas['robusto'])} de las "
+            f"{n} campañas** ({detalle})"
         )
     else:
-        titulo = f"**Probada fuera de muestra, alcanza en las {n} campañas**"
+        titulo = f"**Probada fuera de muestra{cuenta}, alcanza en las {n} campañas**"
     dentro = red["decision"]["campanas_con_sin_atender"]["robusto"]
     dentro_texto = (
         "no deja soya sin atender en ninguna"
@@ -173,34 +175,60 @@ def _frase_fuera(red: dict[str, Any]) -> str | None:
     )
 
 
-def frase_decision(r: dict[str, Any]) -> str:
-    """La recomendación en una frase."""
-    red = r["red"]
-    dec = red["decision"]
-    terceros = next(d for d in red["destinos"] if not d["propio"])
-    semanas = [s for s in dec["semanas_con_turnos"] if s["turnos"] > 0]
+def frase_contrato(red: dict[str, Any], turnos: list[int], silo_t: dict[str, int]) -> str:
+    """«reservar 12 turnos extra de recepción en la planta (…) y no contratar silo bolsa»."""
+    total = sum(turnos)
+    semanas = [s for s, n in enumerate(turnos) if n > 0]
     if len(semanas) == 1:
-        turnos = (
-            f"reservar {dec['turnos_total']} turnos extra de recepción en la planta para la "
-            f"semana del {_fecha(semanas[0]['semana'])}"
+        inicio = date.fromisoformat(red["primera_semana"]) + timedelta(weeks=semanas[0])
+        texto = (
+            f"reservar {total} turnos extra de recepción en la planta para la semana del "
+            f"{_fecha(inicio.isoformat())}"
         )
     elif semanas:
-        turnos = (
-            f"reservar {dec['turnos_total']} turnos extra de recepción en la planta "
-            f"({_semanas_turnos(red, dec['turnos'])})"
+        texto = (
+            f"reservar {total} turnos extra de recepción en la planta "
+            f"({_semanas_turnos(red, turnos)})"
         )
     else:
-        turnos = "no reservar turnos extra"
+        texto = "no reservar turnos extra"
+    return f"{texto} y {_silo_texto(red, silo_t)}"
+
+
+def frase_terceros(red: dict[str, Any]) -> str:
+    """Adónde va lo que no entra en el pico."""
+    terceros = next(d for d in red["destinos"] if not d["propio"])
     return (
-        f"**Antes de la cosecha: {turnos} y {_silo_texto(red, dec['silo_t'])}.** Lo que en el pico "
-        f"no entre se manda al {terceros['nombre'][0].lower()}{terceros['nombre'][1:]}, con su "
-        f"cupo de {num(terceros['recepcion_t_dia'])} t/día a Bs {num(terceros['tarifa_bs_t'])}/t, "
-        "que se paga solo si se usa."
+        f"Lo que en el pico no entre se manda al {terceros['nombre'][0].lower()}"
+        f"{terceros['nombre'][1:]}, con su cupo de {num(terceros['recepcion_t_dia'])} t/día a "
+        f"Bs {num(terceros['tarifa_bs_t'])}/t, que se paga solo si se usa."
     )
 
 
-def puntos_recomendacion(r: dict[str, Any]) -> list[str]:
-    """Cuánto ahorra, dónde no alcanza, por qué y cuánto vale saber el año."""
+def frase_decision(r: dict[str, Any], *, semanal: bool = False) -> str:
+    """La decisión del programa semanal en una frase.
+
+    Con ``semanal`` se presenta como lo que pide el programa (el paso intermedio de una
+    recomendación que la revisión hora por hora cambió), no como la recomendación.
+    """
+    red = r["red"]
+    dec = red["decision"]
+    contrato = frase_contrato(red, dec["turnos"], dec["silo_t"])
+    if semanal:
+        dias = red["supuestos"]["dias_cola"]
+        cola = f"{num(dias, 0 if float(dias).is_integer() else 1)} día" + ("" if dias == 1 else "s")
+        return (
+            f"**El programa semanal, con {cola} de cola tolerada al cierre de cada semana, pide "
+            f"{contrato}.** {frase_terceros(red)}"
+        )
+    return f"**Antes de la cosecha: {contrato}.** {frase_terceros(red)}"
+
+
+def puntos_recomendacion(r: dict[str, Any], *, semanal: bool = False) -> list[str]:
+    """Cuánto ahorra, dónde no alcanza, por qué y cuánto vale saber el año.
+
+    Con ``semanal`` los puntos dicen que son de la cuenta semanal (ver ``frase_decision``).
+    """
     red = r["red"]
     dec = red["decision"]
     sup = red["supuestos"]
@@ -222,7 +250,8 @@ def puntos_recomendacion(r: dict[str, Any]) -> list[str]:
             "la capacidad reservada sin usarla"
         )
     puntos.append(
-        f"- **Ahorra {monto_bs(red['ahorro_robusto_bs'])} por campaña** frente al plan habitual, "
+        f"- **{'En la cuenta semanal ahorra' if semanal else 'Ahorra'} "
+        f"{monto_bs(red['ahorro_robusto_bs'])} por campaña** frente al plan habitual, "
         f"en promedio sobre las {n_campanas} campañas, cada una con su cosecha pronosticada "
         f"(Bs {millones(esperado['habitual'])} millones contra {millones(esperado['robusto'])}). "
         f"En un año como el normal ({normal['campana']}) ahorra "
@@ -235,7 +264,7 @@ def puntos_recomendacion(r: dict[str, Any]) -> list[str]:
         + f", contra {num(normal['habitual']['sin_atender_t'])} t del habitual{extra}."
     )
 
-    fuera = _frase_fuera(red)
+    fuera = _frase_fuera(red, semanal=semanal)
     if fuera:
         puntos.append(fuera)
     else:
@@ -256,7 +285,7 @@ def puntos_recomendacion(r: dict[str, Any]) -> list[str]:
             )
 
     por_t = sup["turno_bs"] / sup["turno_t"]
-    turnos = _frase_turnos(red)
+    turnos = _frase_turnos(red, semanal=semanal)
     if turnos:
         puntos.append(turnos)
     silo_turno = next(

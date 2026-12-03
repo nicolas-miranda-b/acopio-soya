@@ -35,10 +35,14 @@ from acopio.config import (
 )
 from acopio.hora_a_hora import (
     Evaluacion,
+    FilaHoraria,
+    Lote,
     RevisionHoraria,
-    evaluar_llegadas,
+    evaluar_lotes,
+    margen,
     red_con_cola,
     revisar,
+    sensibilidad_horaria,
 )
 from acopio.llegada import curva_zona
 from acopio.lluvia import campanas_completas, lluvia_campana
@@ -98,6 +102,10 @@ class Resultado:
     horaria: RevisionHoraria | None = field(default=None, repr=False)
     #: Fuera de muestra, hora por hora: habitual, robusto y revisado (``hora_a_hora.Evaluacion``).
     fuera_horaria: dict[str, Evaluacion] = field(default_factory=dict, repr=False)
+    #: La red con la cola tolerada de la regla elegida (para dibujar su plan semana a semana).
+    red_revisada: Red | None = field(default=None, repr=False)
+    #: La revisión repetida con otros supuestos de llegada de los camiones.
+    sensibilidad_horaria: list[FilaHoraria] = field(default_factory=list, repr=False)
 
     @property
     def red_calculada(self) -> ResultadoRed:
@@ -256,6 +264,7 @@ def calcular(
     )
     red = replace(red, fuera=fuera)
     fuera_horaria = evaluar_fuera_horaria(fuera, red.red, red_revisada, supuestos_camiones)
+    sensibilidad_camiones = sensibilidad_horaria(horaria, lotes_fuera(fuera, red.red, red_revisada))
     return Resultado(
         fuente=FUENTE,
         zonas=zonas,
@@ -279,6 +288,8 @@ def calcular(
         curva_turnos=curva,
         horaria=horaria,
         fuera_horaria=fuera_horaria,
+        red_revisada=red_revisada,
+        sensibilidad_horaria=sensibilidad_camiones,
     )
 
 
@@ -288,46 +299,46 @@ def _turnos(f: FilaFuera) -> Vector:
     return f.turnos_semana
 
 
-def evaluar_fuera_horaria(
-    fuera: PruebaFuera, red: Red, red_revisada: Red, s: SupuestosCamiones
-) -> dict[str, Evaluacion]:
-    """Las campañas dejadas fuera, hora por hora: habitual, robusto (el caso) y revisado."""
-    evaluacion = replace(s, replicas=s.replicas_evaluacion)
+def lotes_fuera(fuera: PruebaFuera, red: Red, red_revisada: Red) -> dict[str, Lote]:
+    """Las campañas dejadas fuera, listas para la simulación: habitual, robusto y revisado."""
     filas = fuera.filas
     campanas = [f.campana for f in filas]
-    sin_turnos = [np.zeros_like(f.llegada_planta["habitual"]) for f in filas]
-    resultado = {
-        "habitual": evaluar_llegadas(
-            red,
-            campanas,
-            [f.llegada_planta["habitual"] for f in filas],
-            sin_turnos,
-            [f.costo["habitual"] for f in filas],
-            [f.sin_atender["habitual"] for f in filas],
-            evaluacion,
+    lotes = {
+        "habitual": Lote(
+            margen_bs_t=margen(red),
+            campanas=campanas,
+            llegadas=[f.llegada_planta["habitual"] for f in filas],
+            turnos=[np.zeros_like(f.llegada_planta["habitual"]) for f in filas],
+            costo_semanal=[f.costo["habitual"] for f in filas],
+            sin_atender_semanal=[f.sin_atender["habitual"] for f in filas],
             habitual=True,
         ),
-        "robusto": evaluar_llegadas(
-            red,
-            campanas,
-            [f.llegada_planta["robusto"] for f in filas],
-            [_turnos(f) for f in filas],
-            [f.costo["robusto"] for f in filas],
-            [f.sin_atender["robusto"] for f in filas],
-            evaluacion,
-            habitual=False,
+        "robusto": Lote(
+            margen_bs_t=margen(red),
+            campanas=campanas,
+            llegadas=[f.llegada_planta["robusto"] for f in filas],
+            turnos=[_turnos(f) for f in filas],
+            costo_semanal=[f.costo["robusto"] for f in filas],
+            sin_atender_semanal=[f.sin_atender["robusto"] for f in filas],
         ),
     }
     if all("revisado" in f.alternativas for f in filas):
         alt = [f.alternativas["revisado"] for f in filas]
-        resultado["revisado"] = evaluar_llegadas(
-            red_revisada,
-            campanas,
-            [a.llegada_planta for a in alt],
-            [a.turnos for a in alt],
-            [a.costo for a in alt],
-            [a.sin_atender for a in alt],
-            evaluacion,
-            habitual=False,
+        lotes["revisado"] = Lote(
+            margen_bs_t=margen(red_revisada),
+            campanas=campanas,
+            llegadas=[a.llegada_planta for a in alt],
+            turnos=[a.turnos for a in alt],
+            costo_semanal=[a.costo for a in alt],
+            sin_atender_semanal=[a.sin_atender for a in alt],
         )
-    return resultado
+    return lotes
+
+
+def evaluar_fuera_horaria(
+    fuera: PruebaFuera, red: Red, red_revisada: Red, s: SupuestosCamiones
+) -> dict[str, Evaluacion]:
+    """Las campañas dejadas fuera, hora por hora: habitual, robusto (el caso) y revisado."""
+    return evaluar_lotes(
+        lotes_fuera(fuera, red, red_revisada), replace(s, replicas=s.replicas_evaluacion)
+    )

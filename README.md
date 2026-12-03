@@ -9,16 +9,18 @@ la cosecha?** Una planta acopiadora de Santa Cruz (Bolivia), simulada, frente a 
 <!-- cifras-portada:inicio -->
 <!-- Este bloque lo escribe `make reproducir` (python -m acopio report) desde outputs/resumen.json. No lo edites a mano. -->
 
-**La decisión: antes de la cosecha, reservar 12 turnos extra de recepción (3 en la semana del 14 de abril, 6 en la del 21 de abril y 3 en la del 28 de abril) y no contratar silo bolsa.** El programa entero semanal pedía 9; pasado por una simulación de los camiones hora por hora, esos turnos dejan irse soya de la fila, y planificar con medio día de cola tolerada en vez de 1 día los cubre.
+**La decisión: antes de la cosecha, reservar 12 turnos extra de recepción (3 en la semana del 14 de abril, 6 en la del 21 y 3 en la del 28) y no contratar silo bolsa.** Sale del mismo programa entero que, tolerando 1 día de cola al cierre de cada semana, pedía 9 turnos: una simulación de los camiones hora por hora mostró que con esos se va soya de la fila y, entre 4 colas toleradas (0, medio, 1 y 2 días), eligió medio día, que son 12 turnos. No lo arregla todo: fuera de muestra se siguen yendo 461 t por campaña (1.620 t con 9 turnos) y, en 10 de las 23 campañas, más de 500 t (con 9 turnos, en 11).
+
+**El paso de 9 a 12 turnos descansa en supuestos de llegada horaria simulados, no medidos** (más camiones de tarde, días que cambian ±30 % y 24 h de paciencia en la fila). **Si el camión espera hasta 48 h antes de irse, los 12 turnos dejan de ganarle a los 9: cuestan Bs 70 mil más por campaña.** Con los otros 7 supuestos probados siguen ganando: entre Bs 20 mil por campaña (si el camión espera hasta 36 h antes de irse) y Bs 136 mil (si los camiones llegan parejo las 24 h). El detalle está en «La fila hora por hora».
 
 | Cifra | Valor | Cómo se mide |
 | :-- | --: | :-- |
 | Ahorro frente a lo de siempre | **Bs 676 mil** por campaña | fuera de muestra: cada una de las 23 campañas decidida sin ella, operada con su cosecha simulada y revisada hora por hora |
-| Ahorro frente a los 9 turnos del programa semanal | **Bs 107 mil** por campaña | ídem |
-| Soya que se va de la fila | **461 t** por campaña, contra 1.620 t con 9 turnos y 7.101 t con lo de siempre | ídem |
-| Espera media de un camión | **4,2 h**, contra 5,0 h con 9 turnos y 7,5 h con lo de siempre | ídem |
+| Ahorro frente a los 9 turnos del programa semanal | **Bs 107 mil** por campaña fuera de muestra (Bs 101 mil dentro de muestra) | fuera de muestra: ídem; dentro de muestra: las 23 campañas con su cosecha pronosticada, las mismas con que se eligió la regla. En la cuenta semanal sola, que no ve la fila, los 12 turnos cuestan Bs 70 mil más |
+| Soya que se va de la fila | **461 t** por campaña, contra 1.620 t con 9 turnos y 7.101 t con lo de siempre | fuera de muestra |
+| Espera media de un camión | **4,2 h**, contra 5,0 h con 9 turnos y 7,5 h con lo de siempre | fuera de muestra |
 | Pronóstico del acopio al cosechar | habilidad **65 %** sobre la climatología; el intervalo del 80 % cubre 18 de 23 campañas | CRPS dejando cada campaña fuera |
-| Esperar a enero para contratar | vale **Bs 25 mil** por campaña, de Bs 150 mil que valdría saber el año | fuera de muestra, cuenta semanal |
+| Esperar a enero para contratar | vale **Bs 25 mil** por campaña, de Bs 150 mil que valdría saber el año | fuera de muestra, en la cuenta semanal y con el programa de 1 día de cola (no se rehízo con la regla de los 12 turnos) |
 
 Lluvia real (NASA POWER, 2001-2024) y El Niño real (NOAA); superficies, rendimientos, planta, camiones y costos **simulados**: las cifras son de escenario, no medidas.
 
@@ -27,11 +29,13 @@ Lluvia real (NASA POWER, 2001-2024) y El Niño real (NOAA); superficies, rendimi
 | | |
 | :-- | :-- |
 | ![Costo según los turnos reservados](docs/img/costo_turnos.png) | ![La fila en la balanza hora por hora](docs/img/cola_horaria.png) |
-| **Cuántos turnos.** La cuenta semanal tiene el mínimo en 9; revisada hora por hora, la regla con medio día de cola (12 turnos) cuesta Bs 101 mil menos por campaña. | **La fila hora por hora** en el año normal: con 9 turnos los camiones de la tarde esperan hasta irse. |
+| **Cuántos turnos.** La cuenta semanal tiene el mínimo en 9; revisada hora por hora, la regla con medio día de cola (12 turnos) cuesta Bs 107 mil menos por campaña fuera de muestra (la figura dibuja la cuenta dentro de muestra: Bs 101 mil). | **La fila hora por hora** en el año normal: con 9 turnos los camiones de la tarde esperan hasta irse. |
+| ![Los turnos recomendados con otros supuestos de llegada](docs/img/sensibilidad_horaria.png) | ![Uso de la capacidad con los turnos recomendados](docs/img/uso_capacidad.png) |
+| **En qué descansa.** Si el camión espera hasta 48 h antes de irse, los 12 turnos dejan de ganarle a los 9: cuestan Bs 70 mil más por campaña. Con los otros 7 supuestos probados siguen ganando: entre Bs 20 mil por campaña (si el camión espera hasta 36 h antes de irse) y Bs 136 mil (si los camiones llegan parejo las 24 h). | **Semana a semana**, de dónde sale la capacidad con los 12 turnos recomendados (cuenta semanal: no muestra la fila dentro de la semana). |
 | ![El acopio semanal en abanico](docs/img/abanico.png) | ![Calibración del pronóstico](docs/img/calibracion.png) |
 | **El abanico del acopio** de la campaña normal pronosticada sin ella, al sembrar, en enero y al cosechar. | **Calibración**: los intervalos cubren lo nominal; El Niño no mejora el pronóstico de forma que se sostenga. |
-| ![Cuándo decidir](docs/img/decidir_cuando.png) | ![Uso de la capacidad con el plan robusto](docs/img/uso_capacidad.png) |
-| **Cuándo decidir**: esperar a enero recupera Bs 25 mil por campaña. | **Semana a semana**, de dónde sale la capacidad con el plan del programa semanal. |
+| ![Cuándo decidir](docs/img/decidir_cuando.png) | ![Lluvia de noviembre a marzo por zona y campaña](docs/img/lluvia_campanas.png) |
+| **Cuándo decidir**: esperar a enero recupera Bs 25 mil por campaña (cuenta semanal). | **El dato real**: la lluvia de noviembre a marzo de 23 campañas en las cinco zonas (NASA POWER). |
 <!-- cifras-portada:fin -->
 
 ## Qué técnica y por qué
@@ -60,22 +64,27 @@ tiempo: para decidir una campaña también se usan las posteriores.
 > lost to competitors) is planned with a two-stage mixed-integer program over the 23 seasons
 > (HiGHS, proven optimality, explicit tie-break). An hour-by-hour discrete-event simulation of the
 > truck queue then shows that the weekly plan still loses grain from the queue and that planning
-> with half a day of tolerated queue (a few more night shifts) is cheaper out of sample.
+> with half a day of tolerated queue (a few more night shifts) is cheaper out of sample. That
+> last step is the recommendation, and it rests on simulated, not measured, hourly-arrival
+> assumptions: a sensitivity table shows which of them it survives and where it stops holding.
 > Deciding in January instead of October is worth little. Rainfall and ENSO are real; areas,
 > yields, plant, trucks and costs are **simulated scenarios**. Currency: bolivianos (Bs); tonnes
 > (t); horizon: one harvest season. Every figure here comes from `make reproducir`.
 
 ## Recorrido de 3 minutos
 
-1. **La decisión y la galería** (30 s), arriba: qué contratar, cuánto ahorra fuera de muestra.
-2. **[`cola_horaria.png`](docs/img/cola_horaria.png)** (40 s): la fila en la balanza hora por hora
-   en el año normal, con lo de siempre, con los turnos del programa semanal y con los de la regla
-   revisada.
+1. **La decisión y la galería** (30 s), arriba: qué contratar, cuánto ahorra fuera de muestra y
+   en qué supuestos descansa.
+2. **[`cola_horaria.png`](docs/img/cola_horaria.png)** (30 s): la fila en la balanza hora por hora
+   en el año normal, con lo de siempre, con los turnos del programa semanal y con los
+   recomendados.
 3. **[`costo_turnos.png`](docs/img/costo_turnos.png)** (30 s): por qué más turnos que los del
    programa semanal: su curva de costo es plana y la revisión hora por hora decide.
-4. **[`abanico.png`](docs/img/abanico.png)** y **[`calibracion.png`](docs/img/calibracion.png)**
-   (40 s): cuánta soya llega y qué tan seguro es el pronóstico en cada momento.
-5. **Validación** (40 s): el modelo de rendimiento, la decisión dejando cada campaña fuera y la
+4. **[`sensibilidad_horaria.png`](docs/img/sensibilidad_horaria.png)** (30 s): la recomendación
+   con otros supuestos de llegada de los camiones, y con cuál deja de valer.
+5. **[`abanico.png`](docs/img/abanico.png)** y **[`calibracion.png`](docs/img/calibracion.png)**
+   (30 s): cuánta soya llega y qué tan seguro es el pronóstico en cada momento.
+6. **Validación** (30 s): el modelo de rendimiento, la decisión dejando cada campaña fuera y la
    revisión hora por hora fuera de muestra.
 
 ## La pregunta
@@ -99,17 +108,28 @@ campaña** (12 semanas de llegada desde mediados de marzo).
 
 ## Recomendación
 
-> **Revisada camión por camión, la recomendación sube a 12 turnos** (arriba y en La fila hora por hora). Lo que sigue es la decisión del programa semanal, con 9 turnos: la base de la revisión y la que lee la página (`red.decision`).
+**Antes de la cosecha: reservar 12 turnos extra de recepción en la planta (3 en la semana del 14 de abril, 6 en la del 21 y 3 en la del 28) y no contratar silo bolsa.** Lo que en el pico no entre se manda al acopio de terceros (Pailón), con su cupo de 500 t/día a Bs 80/t, que se paga solo si se usa.
 
-**Antes de la cosecha: reservar 9 turnos extra de recepción en la planta (2 en la semana del 14 de abril, 6 en la del 21 y 1 en la del 28) y no contratar silo bolsa.** Lo que en el pico no entre se manda al acopio de terceros (Pailón), con su cupo de 500 t/día a Bs 80/t, que se paga solo si se usa.
+- **De dónde salen los 12: del mismo programa que da 9, con otra cola tolerada.** El programa entero en dos etapas decide por semana y admite que al cierre de cada semana quede en cola hasta 1 día de recepción; así pide 9 turnos (2 en la semana del 14 de abril, 6 en la del 21 y 1 en la del 28). Pero dentro de la semana los camiones llegan amontonados y el que espera más de 24 h se va. Por eso el mismo programa se resolvió con 4 colas toleradas (0 días: 13 turnos + 1.000 t de silo; medio día: 12 turnos; 1 día: 9 turnos; 2 días: 2 turnos) y cada plan se pasó por una simulación de la fila hora por hora, que le cobra la soya que se va. La simulación no calcula cuántos turnos reservar: elige, entre esas 4 reglas, la más barata. Ganó medio día de cola, y de ahí los 12 turnos.
+- **Cuánto vale, fuera de muestra** (cada una de las 23 campañas decidida sin ella, operada con su cosecha simulada y revisada hora por hora): cuesta Bs 676 mil menos por campaña que lo de siempre y **Bs 107 mil menos que los 9 turnos** (dentro de muestra, con las mismas campañas con que se eligió la regla, Bs 101 mil). Se van de la fila 461 t por campaña, contra 1.620 t con 9 turnos y 7.101 t con lo de siempre, y un camión espera en promedio 4,2 h, contra 5,0 h y 7,5 h. Decidida sin cada campaña, la regla reserva de 11 a 13 turnos.
+- **Lo que no arregla:** con 12 turnos todavía se van más de 500 t en 10 de las 23 campañas (con 9 turnos, en 11; con lo de siempre, en 16). Y en la cuenta semanal sola, que no ve la fila, los 12 turnos cuestan Bs 70 mil más por campaña que los 9: todo lo que ganan lo ganan en la simulación.
+- **En qué descansa:** en cómo llegan los camiones dentro de la semana, que aquí se supone y no se midió (más camiones de tarde, días que cambian ±30 % y 24 h de paciencia en la fila). **Si el camión espera hasta 48 h antes de irse, los 12 turnos dejan de ganarle a los 9: cuestan Bs 70 mil más por campaña.** Con los otros 7 supuestos probados siguen ganando: entre Bs 20 mil por campaña (si el camión espera hasta 36 h antes de irse) y Bs 136 mil (si los camiones llegan parejo las 24 h). Con los dos planes fijos, los 12 turnos dejan de convenir si perder una tonelada cuesta menos de Bs 58 (el caso: Bs 150). La tabla está en «La fila hora por hora».
 
-- **Ahorra Bs 635 mil por campaña** frente al plan habitual, en promedio sobre las 23 campañas, cada una con su cosecha pronosticada (Bs 15,57 millones contra 14,94). En un año como el normal (2021) ahorra Bs 1,38 millones y no deja soya sin atender, contra 11.141 t del habitual; en el seco y el lluvioso cuesta Bs 180 mil más: es lo que se paga por tener la capacidad reservada sin usarla.
-- **Probada fuera de muestra, queda corta en 1 de las 23 campañas** (2004: 2.574 t sin atender). Cada campaña se decide con el modelo y las otras 22, y se opera con lo que de verdad cosechó (la cosecha simulada, no la pronosticada): el robusto ahorra en promedio Bs 600 mil por campaña, contra Bs 635 mil dentro de muestra; los turnos que se habrían reservado van de 8 a 9; el habitual deja soya sin atender en 14 de 23. Dentro de muestra, con la cosecha pronosticada que usa la decisión, el robusto no deja soya sin atender en ninguna (Validación).
-- **Por qué 9 turnos:** un turno cuesta Bs 20.000 en todas las campañas y recibe soya solo en las que aprietan (con los 9, en 21 de 23). El noveno ahorra en promedio Bs 20.336 por campaña en flete, tarifa del tercero y soya perdida, más de lo que cuesta (con 8, el costo medio sube Bs 336); un décimo ahorraría Bs 17.394, menos (con 10, sube Bs 2.606). El programa entero hace esa cuenta para todas las semanas a la vez y, si dos repartos entre semanas cuestan lo mismo, elige el que menos grano deja esperando. Redondear hacia arriba lo que pedía el programa lineal (3, 6 y 0,29 turnos) daría 10 turnos y costaría Bs 2.606 más por campaña.
+![Uso de la capacidad semana a semana con los 12 turnos recomendados: planta, turnos extra, acopio de terceros y cola](docs/img/uso_capacidad.png)
+
+### El paso intermedio: lo que pedía el programa semanal (9 turnos)
+
+Lo que sigue es el programa semanal con 1 día de cola tolerada, antes de la revisión hora por hora: explica de dónde sale la cantidad de turnos y por qué hubo que revisarla. No es otra recomendación. Sus costos son los de la cuenta semanal, que no ve la fila dentro de la semana, y es lo que guarda `red.decision` en el JSON de la página (la recomendación está en `decision_revisada`).
+
+**El programa semanal, con 1 día de cola tolerada al cierre de cada semana, pide reservar 9 turnos extra de recepción en la planta (2 en la semana del 14 de abril, 6 en la del 21 y 1 en la del 28) y no contratar silo bolsa.** Lo que en el pico no entre se manda al acopio de terceros (Pailón), con su cupo de 500 t/día a Bs 80/t, que se paga solo si se usa.
+
+- **En la cuenta semanal ahorra Bs 635 mil por campaña** frente al plan habitual, en promedio sobre las 23 campañas, cada una con su cosecha pronosticada (Bs 15,57 millones contra 14,94). En un año como el normal (2021) ahorra Bs 1,38 millones y no deja soya sin atender, contra 11.141 t del habitual; en el seco y el lluvioso cuesta Bs 180 mil más: es lo que se paga por tener la capacidad reservada sin usarla.
+- **Probada fuera de muestra en la cuenta semanal, queda corta en 1 de las 23 campañas** (2004: 2.574 t sin atender). Cada campaña se decide con el modelo y las otras 22, y se opera con lo que de verdad cosechó (la cosecha simulada, no la pronosticada): el robusto ahorra en promedio Bs 600 mil por campaña, contra Bs 635 mil dentro de muestra; los turnos que se habrían reservado van de 8 a 9; el habitual deja soya sin atender en 14 de 23. Dentro de muestra, con la cosecha pronosticada que usa la decisión, el robusto no deja soya sin atender en ninguna (Validación).
+- **Por qué 9 turnos en la cuenta semanal:** un turno cuesta Bs 20.000 en todas las campañas y recibe soya solo en las que aprietan (con los 9, en 21 de 23). El noveno ahorra en promedio Bs 20.336 por campaña en flete, tarifa del tercero y soya perdida, más de lo que cuesta (con 8, el costo medio sube Bs 336); un décimo ahorraría Bs 17.394, menos (con 10, sube Bs 2.606). El programa entero hace esa cuenta para todas las semanas a la vez y, si dos repartos entre semanas cuestan lo mismo, elige el que menos grano deja esperando. Redondear hacia arriba lo que pedía el programa lineal (3, 6 y 0,29 turnos) daría 10 turnos y costaría Bs 2.606 más por campaña.
 - **Por qué sin silo bolsa:** el silo cuesta Bs 35 por tonelada de capacidad y un turno extra recibe la tonelada por Bs 20: el robusto no lo contrata, y sabiendo el año el perfecto solo contrata 200 t en el normal (1 bolsa), para lo poco que no cubre un turno entero. Con el turno a Bs 40.000, el robusto contrataría 3.400 t de silo (Sensibilidad).
 - **Saber cómo viene el año vale Bs 101 mil por campaña** (valor de la información, promedio sobre las 23 campañas): el plan perfecto, que también contrata bolsas y turnos enteros pero sabiendo el año, cuesta Bs 14,84 millones contra 14,94 del robusto. Es lo máximo que convendría pagar por un pronóstico perfecto de la lluvia, solo para esta decisión; fuera de muestra, con la cosecha que de verdad llegó, vale Bs 150 mil.
 
-Los tres planes en los tres escenarios que se muestran y en promedio sobre las 23 campañas, en Bs y t de la campaña (12 semanas de llegada): **costo total en millones de Bs · soya sin atender**.
+Los tres planes de la cuenta semanal en los tres escenarios que se muestran y en promedio sobre las 23 campañas, en Bs y t de la campaña (12 semanas de llegada): **costo total en millones de Bs · soya sin atender**. El robusto es el programa semanal de 9 turnos.
 
 | Plan | Seco (2016) | Normal (2021) | Lluvioso (2008) | Promedio en las 23 campañas |
 | :-- | --: | --: | --: | --: |
@@ -136,9 +156,7 @@ De dónde sale el costo en el año normal (2021):
 | Penalidad (soya sin atender) | 2,373 | 0,000 | 0,000 |
 | **Total** | 17,429 | 16,048 | 15,985 |
 
-![Costo y soya sin atender de los planes habitual, robusto y perfecto en los tres escenarios](docs/img/planes.png)
-
-![Uso de la capacidad semana a semana con el plan robusto: planta, turnos extra, acopio de terceros y cola](docs/img/uso_capacidad.png)
+![Costo y soya sin atender de los planes habitual, robusto y perfecto en los tres escenarios, en la cuenta semanal](docs/img/planes.png)
 
 ## Datos y licencias
 
@@ -172,6 +190,7 @@ lluvia nov-mar ──► rendimiento ──► acopio por zona ──► llegada
 5. **Plan habitual**: todo a la planta propia; lo que pasa de 1 día de cola se va a la competencia. Es una simulación, no se optimiza.
 6. **Plan perfecto**: un programa semanal que decide cuánto manda cada zona a cada destino, cuánto guarda en silo bolsa, cuántas bolsas y turnos extra contrata (enteros) y cuánto queda sin atender, sabiendo el año. Lo que se contrata se resuelve como programa entero mixto (`scipy.optimize.milp`, HiGHS) y la operación, con eso fijo, como programa lineal (`scipy.optimize.linprog`).
 7. **Plan robusto**: el mismo programa en dos etapas sobre las 23 campañas, cada una con peso 1/23 (promedio muestral). Primero, el silo por zona y los turnos por semana, sin saber el año; después, la mejor operación de cada campaña con eso. Bolsas y turnos son enteros y el programa se resuelve hasta probar el óptimo; si dos contratos cuestan lo mismo, se elige el que menos grano deja esperando y, si aún empatan, el que pone bolsas y turnos en las primeras zonas y semanas de la lista. No se usan pesos por tercil: las campañas que representan al seco y al lluvioso son las de menos soya de su tercil, así que esos pesos suponían que la planta se aprieta en el 30 % de las campañas, contra 15 de 23 en la historia.
+8. **Revisión hora por hora**: el programa de 7 se resuelve con 4 colas toleradas y cada plan se pasa por una simulación de la fila en la balanza, camión por camión; se recomienda la regla de menor costo una vez cobrada la soya que se va de la fila (La fila hora por hora).
 
 El costo esperado, el valor de la información y el ahorro del robusto son promedios sobre las 23 campañas, así que no dependen de qué campaña representa cada tercil.
 
@@ -254,7 +273,7 @@ Como los rendimientos son simulados, se puede comparar lo estimado con la regla 
 
 ![Rendimiento según la lluvia con los tres modelos y su error dejando cada campaña fuera](docs/img/modelos.png)
 
-**La decisión en las 23 campañas.** Cada campaña con su cosecha pronosticada, operada con lo que contrata cada plan (Bs y t por campaña):
+**El programa semanal en las 23 campañas.** Cada campaña con su cosecha pronosticada, operada con lo que contrata cada plan, en la cuenta semanal (Bs y t por campaña):
 
 | Plan | Contrata | Costo medio (millones de Bs) | Sin atender medio (t) | Campañas con soya sin atender |
 | :-- | :-- | --: | --: | --: |
@@ -264,7 +283,7 @@ Como los rendimientos son simulados, se puede comparar lo estimado con la regla 
 
 El robusto se decide con las mismas 23 campañas con que se evalúa: es su desempeño dentro de muestra, no un pronóstico de una campaña nueva.
 
-**La decisión fuera de muestra.** Para cada una de las 23 campañas, el modelo (por tramos) se ajusta sin ella, se pronostican las otras 22 y se decide con ellas el silo y los turnos; después la campaña se opera con lo que de verdad cosechó (el rendimiento simulado, con su ruido, no el pronosticado). Bs y t por campaña:
+**El programa semanal fuera de muestra.** Para cada una de las 23 campañas, el modelo (por tramos) se ajusta sin ella, se pronostican las otras 22 y se decide con ellas el silo y los turnos; después la campaña se opera con lo que de verdad cosechó (el rendimiento simulado, con su ruido, no el pronosticado). Bs y t por campaña, en la cuenta semanal:
 
 | Plan | Contrata | Costo medio (millones de Bs) | Sin atender medio (t) | Campañas con soya sin atender |
 | :-- | :-- | --: | --: | --: |
@@ -272,7 +291,7 @@ El robusto se decide con las mismas 23 campañas con que se evalúa: es su desem
 | Robusto (dos etapas) | 8 a 9 turnos, decididos sin la campaña | 14,98 | 112 | 1 de 23 (2004) |
 | Perfecto (sabiendo el año) | lo justo para cada campaña | 14,83 | 0 | 0 de 23 |
 
-No es una prueba en el tiempo: para decidir una campaña se usan también las que vinieron después. El detalle por campaña está en `outputs/red_fuera.csv`.
+No es una prueba en el tiempo: para decidir una campaña se usan también las que vinieron después. El detalle por campaña está en `outputs/red_fuera.csv`. La misma prueba para los turnos recomendados, con la fila hora por hora cobrada, está en «La fila hora por hora».
 
 **Los programas.** Los tres planes pasan por la misma cuenta de costo y las mismas restricciones (`red.verificar`): el grano se conserva por zona y en total, ningún destino recibe más que su capacidad, el silo no pasa de lo contratado ni del tope, la cola no pasa de lo tolerado. Las pruebas comprueban además que el perfecto nunca cuesta más que el habitual ni que el robusto, que con más capacidad no sube lo sin atender, casos chicos resueltos a mano, que la decisión entera es la mejor de todas las posibles en un caso chico (y redondear hacia arriba no), que no depende del orden de las campañas y que dos corridas dan lo mismo ([`tests/test_red.py`](tests/test_red.py)).
 
@@ -286,7 +305,7 @@ No es una prueba en el tiempo: para decidir una campaña se usan también las qu
 
 ## Sensibilidad
 
-**La decisión con otros supuestos** (el robusto se vuelve a decidir sobre las 23 campañas con cada cambio; ahorro y valor de la información promedio por campaña):
+**El programa semanal con otros supuestos** (el robusto se vuelve a decidir sobre las 23 campañas con cada cambio; ahorro y valor de la información promedio por campaña, en la cuenta semanal):
 
 | Supuesto | Cambio | Silo bolsa (t) | Turnos | Ahorro frente al habitual | Valor de la información | Campañas cortas con el robusto (de 23) |
 | :-- | :-- | --: | --: | --: | --: | --: |
@@ -301,6 +320,8 @@ No es una prueba en el tiempo: para decidir una campaña se usan también las qu
 | Cola tolerada | 1 → 2 días | 0 | 2 | Bs 184 mil | Bs 49 mil | 0 |
 
 Lo que conviene contratar se mueve con cola tolerada, cupo del acopio de terceros, silo bolsa y turno extra; no con margen de acopio. El ahorro frente al habitual es lo que más cambia con margen de acopio (Bs 635 mil en el caso, Bs 1,49 millones con 300 Bs/t): mide sobre todo la soya que el habitual deja ir.
+
+Esta tabla es del programa semanal: no repite la revisión hora por hora con cada cambio de costo, así que no dice si los 12 turnos recomendados le seguirían ganando a los 9 con otra tarifa, otro silo u otro precio del turno. Lo que sí dice de ellos: las filas de la cola tolerada son las otras reglas que comparó la simulación (0 días: 13 turnos + 1.000 t de silo; 2 días: 2 turnos). Con los dos planes fijos, los 12 turnos le ganan a los 9 mientras perder una tonelada cueste más de Bs 58 (el margen del caso es Bs 150). La sensibilidad a cómo llegan los camiones, que es en lo que descansa el paso de 9 a 12, está en «La fila hora por hora».
 
 **Lluvia**: soya que llega a la planta si la lluvia de la campaña cambia:
 
@@ -351,45 +372,63 @@ El pronóstico de la planta es un número por campaña; para contratar antes de 
 
 ## La fila hora por hora
 
-La red se planifica por semana y tolera hasta un día de cola al cierre de cada semana. Dentro de la semana, los camiones llegan amontonados: más de tarde, unos días más que otros (±30 %). Una simulación de eventos discretos recorre la campaña hora por hora con 50 sorteos por campaña: camiones de 28 t, la planta descarga 6.500 t de 6 a 22 h y 1.000 t de noche si hay fila y quedan turnos reservados esa semana, y el camión que espera 24 h sin descargar se va. Lo que se va cuesta el margen (Bs 150/t) de más. Reglas del programa con distinta cola tolerada, en las 23 campañas con su cosecha pronosticada:
+La red se planifica por semana y tolera hasta un día de cola al cierre de cada semana. Dentro de la semana, los camiones llegan amontonados: más de tarde, unos días más que otros (±30 %). Una simulación de eventos discretos recorre la campaña hora por hora con 50 sorteos por campaña: camiones de 28 t, la planta descarga 6.500 t de 6 a 22 h y 1.000 t de noche si hay fila y quedan turnos reservados esa semana, y el camión que espera 24 h sin descargar se va. Lo que se va cuesta el margen (Bs 150/t) de más. La simulación no calcula cuántos turnos reservar: evalúa el mismo programa semanal resuelto con distinta cola tolerada y se queda con la regla de menor costo. Las 4 reglas, en las 23 campañas con su cosecha pronosticada (dentro de muestra):
 
 | Regla | Contrata | Costo semanal (millones de Bs) | Costo revisado hora por hora | Soya que se va (t) | Espera media (h) |
 | :-- | --: | --: | --: | --: | --: |
 | Habitual (nada contratado) | — | 15,57 | 15,76 | 6.938 | 7,5 |
 | Cola tolerada de 0 días | 13 turnos + 1.000 t de silo | 15,09 | 15,10 | 68 | 3,3 |
-| **Cola tolerada de medio día (elegida)** | 12 turnos | 15,00 | 15,06 | 357 | 4,4 |
-| Cola tolerada de 1 día (el caso) | 9 turnos | 14,94 | 15,16 | 1.466 | 5,2 |
+| **Cola tolerada de medio día (elegida: la recomendación)** | 12 turnos | 15,00 | 15,06 | 357 | 4,4 |
+| Cola tolerada de 1 día (el programa semanal) | 9 turnos | 14,94 | 15,16 | 1.466 | 5,2 |
 | Cola tolerada de 2 días | 2 turnos | 14,81 | 15,61 | 5.336 | 6,7 |
 
 - **Validación de la cuenta semanal:** con el plan habitual, la simulación pierde 6.938 t por campaña y la cuenta semanal 5.685 t: el mismo orden con reglas de cola distintas (un día de recepción al cierre de la semana contra un día de reloj por camión).
-- **Lo que no ve:** con los 9 turnos del caso, la cuenta semanal no pierde nada y la simulación pierde 1.466 t por campaña: el programa deja la planta justa al cierre de cada semana, y los camiones de la tarde de los días fuertes esperan más de 24 h. Con medio día de cola el programa reserva 12 turnos (3 en la semana del 14 de abril, 6 en la del 21 de abril y 3 en la del 28 de abril) y cuesta Bs 101 mil menos por campaña una vez cobrado lo que se va de la fila.
-- **Elegida dentro de muestra, probada fuera:** la regla se eligió entre cuatro con las mismas campañas. Por eso se repite la prueba dejando cada campaña fuera (decidida sin ella, operada con su cosecha simulada y revisada hora por hora):
+- **Lo que no ve:** con los 9 turnos del programa semanal, la cuenta semanal no pierde nada y la simulación pierde 1.466 t por campaña: el programa deja la planta justa al cierre de cada semana, y los camiones de la tarde de los días fuertes esperan más de 24 h. Con medio día de cola el mismo programa reserva 12 turnos (3 en la semana del 14 de abril, 6 en la del 21 y 3 en la del 28) y cuesta Bs 101 mil menos por campaña una vez cobrado lo que se va de la fila, aunque en la cuenta semanal sola cuesta Bs 65 mil más.
+- **Elegida dentro de muestra, probada fuera:** la regla se eligió entre 4 con las mismas campañas. Por eso se repite la prueba dejando cada campaña fuera (decidida sin ella, operada con su cosecha simulada y revisada hora por hora):
 
 | Plan | Costo semanal (millones de Bs) | Costo revisado | Sin atender, cuenta semanal (t) | Sin atender hora por hora (t) | Espera media (h) | Espera 12 h o más |
 | :-- | --: | --: | --: | --: | --: | --: |
-| Habitual | 15,58 | 15,77 | 5.797 | 7.101 | 7,5 | 32 % |
-| Programa semanal (cola de 1 día) | 14,98 | 15,20 | 112 | 1.620 | 5,0 | 20 % |
-| Revisado (cola de medio día) | 15,05 | 15,10 | 134 | 461 | 4,2 | 16 % |
+| Habitual (nada contratado) | 15,58 | 15,77 | 5.797 | 7.101 | 7,5 | 32 % |
+| Programa semanal (cola de 1 día: 8 a 9 turnos) | 14,98 | 15,20 | 112 | 1.620 | 5,0 | 20 % |
+| **Recomendado (cola de medio día: 11 a 13 turnos)** | 15,05 | 15,10 | 134 | 461 | 4,2 | 16 % |
 
-Fuera de muestra, la regla revisada ahorra **Bs 107 mil por campaña** frente al programa semanal del caso. En el año normal (2021), con 200 sorteos: lo de siempre pierde 12.702 t, los 9 turnos 3.212 t y los 12 turnos, 574 t; la espera media baja de 10,1 h a 6,7 h.
+Fuera de muestra, la regla recomendada ahorra **Bs 107 mil por campaña** frente al programa semanal (dentro de muestra, Bs 101 mil); en la cuenta semanal sola cuesta Bs 70 mil más. No lo arregla todo: todavía se van más de 500 t en 10 de las 23 campañas (con el programa semanal, en 11; con lo de siempre, en 16). En el año normal (2021), con 200 sorteos: lo de siempre pierde 12.702 t, los 9 turnos 3.212 t y los 12 turnos, 574 t; la espera media es de 10,1 h con lo de siempre, 7,8 h con 9 turnos y 6,7 h con 12.
 
 ![La fila en la balanza hora por hora en el año normal y cuánto espera un camión](docs/img/cola_horaria.png)
 
+**¿Y si los camiones no llegan como se supuso?** El perfil del día, la variación entre días y la paciencia son supuestos, no mediciones, y en ellos descansa el paso de 9 a 12 turnos. Los mismos planes (no se vuelve a resolver ningún programa) se pasaron otra vez por la simulación cambiando un supuesto por vez (y, en la última fila, dos a la vez), con las mismas semillas y 20 sorteos por campaña en vez de 50, para no alargar el cálculo:
+
+| Supuesto | Cambio | La simulación elige | Los 12 turnos frente a los 9, fuera de muestra | Ídem dentro de muestra | Soya que se va con 9 · con 12 turnos (t) |
+| :-- | :-- | :-- | --: | --: | --: |
+| Caso | cargado a la tarde, ±30 % entre días, 24 h de paciencia | medio día de cola: 12 turnos | ahorran Bs 105 mil | ahorran Bs 107 mil | 1.541 · 393 |
+| Perfil del día | cargado a la tarde → parejo de 6 a 22 h | medio día de cola: 12 turnos | ahorran Bs 85 mil | ahorran Bs 92 mil | 1.285 · 271 |
+| Perfil del día | cargado a la tarde → parejo las 24 h | medio día de cola: 12 turnos | ahorran Bs 136 mil | ahorran Bs 148 mil | 1.965 · 610 |
+| Variación entre días | ±30 % → todos los días iguales | medio día de cola: 12 turnos | ahorran Bs 86 mil | ahorran Bs 82 mil | 1.160 · 140 |
+| Variación entre días | ±30 % → ±50 % | 0 días de cola: 13 turnos + 1.000 t de silo | ahorran Bs 105 mil | ahorran Bs 115 mil | 2.470 · 1.324 |
+| Paciencia en la fila | 24 h → 12 h | 0 días de cola: 13 turnos + 1.000 t de silo | ahorran Bs 126 mil | ahorran Bs 135 mil | 5.748 · 4.457 |
+| Paciencia en la fila | 24 h → 36 h | medio día de cola: 12 turnos | ahorran Bs 20 mil | ahorran Bs 29 mil | 736 · 154 |
+| Paciencia en la fila | 24 h → 48 h | 1 día de cola: 9 turnos | **cuestan Bs 70 mil más** | cuestan Bs 65 mil más | 113 · 134 |
+| Perfil y variación | parejo de 6 a 22 h y todos los días iguales | medio día de cola: 12 turnos | ahorran Bs 50 mil | ahorran Bs 45 mil | 918 · 134 |
+
+**Si el camión espera hasta 48 h antes de irse, los 12 turnos dejan de ganarle a los 9: cuestan Bs 70 mil más por campaña.** Con los otros 7 supuestos probados siguen ganando: entre Bs 20 mil por campaña (si el camión espera hasta 36 h antes de irse) y Bs 136 mil (si los camiones llegan parejo las 24 h). La simulación elegiría otra regla con 3 de los 8: 13 turnos + 1.000 t de silo si los días cambian ±50 % y si el camión espera hasta 12 h antes de irse; 9 turnos si el camión espera hasta 48 h antes de irse. Lo único que da vuelta la comparación entre 12 y 9 turnos es la paciencia: con otro perfil del día u otra variación entre días los 12 siguen ganando. Es el supuesto que habría que medir primero, con la hora de llegada y de salida de las boletas de balanza. Y con los dos planes fijos, los 12 turnos le ganan a los 9 mientras perder una tonelada cueste más de Bs 58 (el margen del caso es Bs 150). Con 20 sorteos el caso da Bs 105 mil y no los Bs 107 mil de arriba: esa diferencia es el ruido del sorteo. «La simulación elige» es la regla de menor costo dentro de muestra, entre las mismas 4; el detalle está en `outputs/camiones_sensibilidad.csv`.
+
+![Lo que los 12 turnos cuestan de menos que los 9 con otros supuestos de llegada de los camiones](docs/img/sensibilidad_horaria.png)
+
 ## Cuántos turnos y cuándo decidir
 
-**Costo según los turnos** (cuenta semanal, la mejor decisión entera con cada cantidad): el mínimo está en 9 turnos, pero la curva es plana: de 5 a 11 turnos el costo medio no se aparta más de Bs 20 mil por campaña del mínimo. Por eso la revisión hora por hora, que la cuenta semanal no ve, decide la cantidad.
+**Costo según los turnos** (cuenta semanal, la mejor decisión entera con cada cantidad): el mínimo está en 9 turnos, pero la curva es plana: de 5 a 11 turnos el costo medio no se aparta más de Bs 20 mil por campaña del mínimo. Por eso la revisión hora por hora, que la cuenta semanal no ve, decide la cantidad. En esta cuenta los 12 turnos recomendados cuestan Bs 65 mil más por campaña que el mínimo (dentro de muestra): lo recuperan en la fila.
 
 ![Costo medio según los turnos reservados, semanal y revisado hora por hora](docs/img/costo_turnos.png)
 
-**Decidir en enero.** La misma decisión, dejando cada campaña fuera, pero tomada en enero con la lluvia de noviembre y diciembre ya caída (las otras campañas aportan su enero a marzo):
+**Decidir en enero.** La decisión del programa semanal (cola de 1 día), dejando cada campaña fuera, pero tomada en enero con la lluvia de noviembre y diciembre ya caída (las otras campañas aportan su enero a marzo):
 
 | Cuándo se decide | Costo medio (millones de Bs) | Sin atender medio (t) |
 | :-- | --: | --: |
-| En octubre (el caso) | 14,98 | 112 |
+| En octubre (el programa semanal) | 14,98 | 112 |
 | En enero | 14,95 | 112 |
 | Sabiendo el año (perfecto) | 14,83 | 0 |
 
-Esperar a enero vale **Bs 25 mil por campaña**, de los Bs 150 mil que valdría saber el año: si reservar en enero encareciera los turnos en más que eso por campaña, conviene reservarlos antes. Los turnos que se habrían reservado en enero van de 1 a 10 según la campaña.
+Esperar a enero vale **Bs 25 mil por campaña**, de los Bs 150 mil que valdría saber el año: si reservar en enero encareciera los turnos en más que eso por campaña, conviene reservarlos antes. Los turnos que se habrían reservado en enero van de 1 a 10 según la campaña. Es una cuenta semanal hecha con el programa de 1 día de cola: no se repitió con la regla de medio día ni se pasó por la simulación de la fila, así que mide cuánto vale decidir más tarde, no si en enero convendrían 9 o 12 turnos.
 
 ![Costo de más contra saber el año: decidir en octubre o en enero](docs/img/decidir_cuando.png)
 <!-- cifras-nuevo:fin -->
@@ -404,7 +443,8 @@ Esperar a enero vale **Bs 25 mil por campaña**, de los Bs 150 mil que valdría 
 - **Los costos de la red son supuestos.** Flete, tarifa y cupo del tercero, silo bolsa, turnos y
   margen están en el orden de magnitud de la región, no son cotizaciones. El ahorro es de
   escenario: lo que da el modelo con esos supuestos, no lo que ahorró alguien. La tabla de
-  sensibilidad dice cuáles mueven la decisión.
+  sensibilidad dice cuáles mueven la decisión del programa semanal; la revisión hora por hora no
+  se repitió con cada cambio de costo.
 - **La decisión sale de 23 campañas.** Dentro de muestra (decidida y evaluada con las mismas
   campañas, cada una con su cosecha pronosticada) parece no fallar nunca. La prueba fuera de
   muestra de Validación es la que cuenta: cada campaña decidida sin ella y operada con lo que
@@ -414,7 +454,11 @@ Esperar a enero vale **Bs 25 mil por campaña**, de los Bs 150 mil que valdría 
 - **Semanas, y después horas.** El programa decide con semanas; la fila hora por hora es una
   revisión, no parte del programa: las reglas que compara son las del mismo programa con otra
   cola tolerada, no la mejor decisión posible hora por hora. El perfil de llegada en el día, la
-  variación entre días, la paciencia en la fila y el ritmo nocturno son supuestos; la planta
+  variación entre días, la paciencia en la fila y el ritmo nocturno son supuestos, no mediciones,
+  y la recomendación descansa en ellos: la sensibilidad de «La fila hora por hora» cambia los
+  tres primeros (el ritmo nocturno no) y dice con cuál deja de valer; se hizo con los planes
+  fijos y menos sorteos, sin volver a resolver el programa. «Decidir en enero» tampoco se rehízo
+  con la regla recomendada. La planta
   es un solo ritmo, sin balanzas ni fosas por separado. Lo que se contrata es entero (bolsas de
   200 t y turnos); la operación semanal admite fracciones de tonelada. Con turnos enteros hay
   contratos distintos con el mismo costo: el programa elige el que menos grano deja esperando,
@@ -492,9 +536,9 @@ seguidos, pero calculando una sola vez.
 
 | Comando | Escribe |
 |---|---|
-| `python -m acopio build` | `outputs/campanas.csv`, `validacion.csv`, `validacion_por_campana.csv`, `semanas_{seco,normal,lluvioso}.csv`, `sensibilidad.csv`, `resumen.json` y, de la red, `red_planes.csv`, `red_semanas.csv`, `red_zonas.csv`, `red_campanas.csv`, `red_fuera.csv` (cada campaña decidida sin ella), `red_sensibilidad.csv` y `red.json`; de lo nuevo, `pronostico_probabilistico.csv`, `calibracion.csv`, `red_turnos.csv`, `red_enero.csv`, `camiones.csv` y `camiones_fila.csv` |
+| `python -m acopio build` | `outputs/campanas.csv`, `validacion.csv`, `validacion_por_campana.csv`, `semanas_{seco,normal,lluvioso}.csv`, `sensibilidad.csv`, `resumen.json` y, de la red, `red_planes.csv`, `red_semanas.csv`, `red_zonas.csv`, `red_campanas.csv`, `red_fuera.csv` (cada campaña decidida sin ella), `red_sensibilidad.csv` y `red.json`; de lo nuevo, `pronostico_probabilistico.csv`, `calibracion.csv`, `red_turnos.csv`, `red_enero.csv`, `camiones.csv`, `camiones_fila.csv` y `camiones_sensibilidad.csv` (la revisión hora por hora con otros supuestos de llegada) |
 | `python -m acopio report` | las figuras de `docs/img/`, `outputs/reporte.md` y el bloque de cifras de este README |
-| `python -m acopio export-web` | `outputs/web/agro.json`: las claves de hoy de la demo web, sin cambios (lo compara con `data/referencia/agro.json`), más `modelo_tramos`, `red`, `pronostico` y `cola_horaria` |
+| `python -m acopio export-web` | `outputs/web/agro.json`: las claves de hoy de la demo web, sin cambios (lo compara con `data/referencia/agro.json`), más `modelo_tramos`, `red`, `pronostico`, `cola_horaria` y `decision_revisada` |
 
 Todo es determinista. La semilla (20261129) fija los rendimientos simulados, y los programas se
 resuelven hasta el óptimo con un desempate explícito cuando hay varios (el que menos grano deja
@@ -503,18 +547,25 @@ encuentra primero el solver: dos corridas dan
 los mismos archivos, en Linux y en Windows, y la CI comprueba que las tablas y el README
 versionados son los que salen del código. La simulación de la fila sortea solo uniformes con
 semillas fijas y sus toneladas son múltiplos de 0,25 t, así que sus sumas son exactas en coma
-flotante. El cálculo completo tarda alrededor de un minuto y medio: rehace la decisión tres veces
-por cada campaña dejada fuera (en octubre, en enero y con la regla revisada). `make lluvia` rearma `data/lluvia_scz.json` desde las respuestas guardadas;
+flotante. El cálculo completo tarda entre un minuto y medio y dos: rehace la decisión tres veces
+por cada campaña dejada fuera (en octubre, en enero y con la regla revisada) y vuelve a pasar los
+planes por la simulación de la fila con cada juego de supuestos de llegada. `make lluvia` rearma `data/lluvia_scz.json` desde las respuestas guardadas;
 `python -m acopio bajar-lluvia --refrescar` las vuelve a pedir a la API, y
 `python -m acopio bajar-oni --refrescar` vuelve a bajar el ONI de la NOAA.
 
 ## Para la página: claves nuevas de `agro.json`
 
-`export-web` solo **agrega** claves al final (`modelo_tramos`, `red`, `pronostico` y
-`cola_horaria`) y, dentro de `red`, `costo_por_turnos` y `decidir_en_enero` al final; `zonas`,
-`campanas`, `historia`, `modelo` y `planta`, y lo que ya tenía `red`, quedan iguales (la prueba
-`tests/test_web.py` lo exige). Tipos como en TypeScript; los
-montos en Bs y las toneladas van enteros.
+`export-web` solo **agrega** claves al final (`modelo_tramos`, `red`, `pronostico`,
+`cola_horaria` y, la última, `decision_revisada`) y, dentro de `red`, `costo_por_turnos` y
+`decidir_en_enero` al final; `zonas`, `campanas`, `historia`, `modelo` y `planta`, y lo que ya
+tenían `red` y `cola_horaria`, quedan iguales (la prueba `tests/test_web.py` lo exige). Tipos
+como en TypeScript; los montos en Bs y las toneladas van enteros.
+
+**Qué mostrar como «la decisión».** `red.decision` no cambia y sigue siendo el programa semanal
+con la cola tolerada del caso: el paso intermedio. Lo que se recomienda contratar está en
+`decision_revisada` (los turnos por semana, con el programa semanal al lado, lo que vale dentro
+y fuera de muestra y la sensibilidad a los supuestos de llegada). Una página que muestre una
+sola decisión debería leer `decision_revisada` y caer a `red.decision` si la clave no viene.
 
 ```ts
 modelo_tramos: {
@@ -646,6 +697,48 @@ cola_horaria: {                       // la fila en la balanza hora por hora
   }>
 }
 
+// La última clave del JSON (nuevo): lo que se recomienda contratar.
+decision_revisada: {
+  aviso: string; criterio: string
+  dias_cola: number                   // la cola tolerada de la regla elegida (días de recepción)
+  silo_t: Record<string, number>; silo_total_t: number              // por zona
+  turnos: number[]; turnos_total: number                            // 12 semanas
+  semanas_con_turnos: { semana: string; turnos: number }[]          // "AAAA-MM-DD"
+  costo_contratado_bs: number
+  programa_semanal: {                 // lo mismo que red.decision, para comparar
+    dias_cola: number; turnos: number[]; turnos_total: number; silo_total_t: number
+  }
+  reglas_comparadas: number[]         // las colas toleradas entre las que eligió la simulación
+  dentro_de_muestra: Comparacion      // las campañas con que se eligió la regla
+  fuera_de_muestra: Comparacion & {   // cada campaña decidida sin ella: la cifra que cuenta
+    costo_semanal_extra_bs: number    // lo que la recomendada cuesta de más en la cuenta semanal
+    margen_indiferencia_bs_t: number | null  // margen por t bajo el cual deja de convenir
+    turnos: { min: number; max: number } | null  // lo que reserva la regla sin cada campaña
+  }
+  sensibilidad_horaria?: {            // los mismos planes con otros supuestos de llegada
+    criterio: string; replicas: number
+    se_sostiene: boolean              // true: la recomendada gana fuera de muestra en todas
+    no_gana: string[]                 // claves de las filas donde no gana
+    filas: {                          // la primera es el caso (clave "caso")
+      clave: string; supuesto: string; valor: string; cambio: string; frase: string
+      perfil: "tarde" | "parejo_recepcion" | "parejo_24h"
+      variacion_diaria: number; paciencia_h: number
+      dias_cola_elegida: number       // la regla que elige la simulación con esos supuestos
+      turnos_elegidos: number; silo_elegido_t: number
+      ahorro_frente_a_semanal_bs: { dentro: number; fuera: number }  // negativo: cuesta más
+      sin_atender_t: { semanal: number; revisada: number }           // fuera de muestra
+      espera_media_h: { semanal: number; revisada: number }          // fuera de muestra
+      gana: boolean                   // ahorro_frente_a_semanal_bs.fuera > 0
+    }[]
+  }
+}
+
+type Comparacion = {
+  criterio: string; n_campanas: number; replicas: number
+  ahorro_frente_a_semanal_bs: number   // semanal − revisada, costo revisado por campaña
+  ahorro_frente_a_habitual_bs: number  // habitual − revisada
+  revisada: Evaluacion; semanal: Evaluacion; habitual: Evaluacion
+}
 type Evaluacion = {
   costo_semanal_bs: number; costo_revisado_bs: number    // promedio por campaña
   sin_atender_semanal_t: number; sin_atender_t: number    // la cuenta semanal / hora por hora
@@ -704,11 +797,12 @@ src/acopio/
   oni.py          el índice ONI de la NOAA, con caché en data/noaa/
   probabilistico.py  ensambles, cuantiles, CRPS, cobertura y PIT de cada campaña dejada fuera
   camiones.py     la fila en la balanza hora por hora (simulación de eventos discretos)
-  hora_a_hora.py  las reglas del programa revisadas con la fila hora por hora
+  hora_a_hora.py  las reglas del programa revisadas con la fila hora por hora, la sensibilidad a
+                  los supuestos de llegada y la decisión revisada
   pipeline.py     el cálculo completo
   salidas.py      CSV, resumen.json y red.json
   reporte.py, reporte_red.py, reporte_nuevo.py   reporte y bloques del README
-  figuras.py, galeria.py                         las doce figuras
+  figuras.py, galeria.py                         las trece figuras
   web.py          JSON de la demo web         cli.py                   python -m acopio
 tests/            pytest, sin red (con una respuesta grabada de NASA POWER y el ONI guardado)
 data/             lluvia real, respuestas crudas y el JSON actual de la demo

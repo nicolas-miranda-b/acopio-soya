@@ -40,6 +40,7 @@ def test_build_escribe_las_tablas(tmp_path: Path) -> None:
         "red_enero.csv",
         "camiones.csv",
         "camiones_fila.csv",
+        "camiones_sensibilidad.csv",
     } <= nombres
     with (tmp_path / "semanas_normal.csv").open(encoding="utf-8") as archivo:
         filas = list(csv.DictReader(archivo))
@@ -82,6 +83,7 @@ def test_report_dibuja_y_escribe(tmp_path: Path) -> None:
         "calibracion.png",
         "costo_turnos.png",
         "cola_horaria.png",
+        "sensibilidad_horaria.png",
         "decidir_cuando.png",
     }
     assert all(p.read_bytes().startswith(b"\x89PNG") for p in img.iterdir())

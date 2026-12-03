@@ -442,6 +442,30 @@ probar **fuera de muestra** (§10, `prueba_fuera.py`): cada campaña decidida si
 operada con su cosecha simulada y pasada por la simulación, contra el programa del caso y el
 habitual con las mismas réplicas.
 
+**La decisión revisada.** Lo que se recomienda contratar es la primera etapa de la regla de
+menor costo revisado (`hora_a_hora.resumen_decision`, clave `decision_revisada` del JSON). La
+simulación no calcula turnos: elige entre las cuatro reglas, y los turnos son los del programa
+entero con esa cola tolerada. `red.decision` sigue siendo el programa del caso ($N = 1$).
+
+**Sensibilidad a los supuestos de llegada** (`hora_a_hora.sensibilidad_horaria`). El perfil del
+día, la variación entre días y la paciencia no se midieron. Con los planes ya resueltos (no se
+vuelve a resolver ningún programa: lo que cada plan manda a la planta cada semana no depende de
+esos supuestos) se repite la simulación cambiando de a uno: el perfil (parejo en el horario de
+recepción o parejo las 24 h), la variación ($v = 0$ y $v = 0{,}5$) y la paciencia ($P = 12$, 36 y
+48 h), más un caso con el perfil parejo de día y $v = 0$ juntos, que es el más parecido a la
+cuenta semanal. Se usan las mismas semillas por campaña y 20 réplicas en vez de 50, para no
+alargar el cálculo. Con cada juego de supuestos se informa (a) la regla de menor costo revisado
+dentro de muestra, entre las mismas cuatro, y (b) el costo revisado **fuera de muestra** del
+programa del caso menos el de la regla recomendada, con los planes que cada regla habría decidido
+sin cada campaña. Si (b) es negativo, con ese supuesto la recomendación no le gana al programa
+del caso. No se rehace la elección fuera de muestra con cada supuesto ni se varía el ritmo
+nocturno.
+
+**Margen de indiferencia.** Con los dos planes fijos, el ahorro de la regla recomendada frente al
+programa del caso es lineal en el margen: cada tonelada que deja de irse vale $m$. Si $\Delta U$
+son las toneladas que la regla recomendada pierde de menos y $A$ el ahorro con el margen del
+caso, los dos planes cuestan lo mismo con $m^* = m - A / \Delta U$.
+
 **Validación.** Con el plan habitual, la simulación y la cuenta semanal deben perder del mismo
 orden (tienen topes de cola distintos: un día de recepción al cierre de la semana contra 24 h de
 reloj por camión). Las pruebas comprueban además la conservación, que sin llegadas no pasa nada,
@@ -451,7 +475,8 @@ más y que simular solo o en lote da lo mismo.
 **Qué no hace.** No optimiza hora por hora: compara reglas del programa semanal. No hay balanzas,
 caladores ni fosas por separado, ni prioridades; la paciencia es la misma para todos; el perfil de
 llegada, la variación entre días y el ritmo nocturno son supuestos. La espera no se cobra (solo lo
-que se va).
+que se va). La sensibilidad a los costos de §10 y «decidir en enero» (§13) son del programa del
+caso: no se repitieron con la regla recomendada.
 
 ## 13. Cuántos turnos y cuándo decidir · `red.py`, `prueba_fuera.py`
 
@@ -482,7 +507,7 @@ disponibles ni que cuesten lo mismo.
   unidad `mm/day` y que las respuestas guardadas rearman `lluvia_scz.json`;
 - que la validación elige el modelo por tramos en los datos del caso;
 - `export-web` da las mismas claves que el JSON de la página, con el mismo contenido, y solo
-  agrega `modelo_tramos` y `red`; con `modelo_tramos`, la cuenta de la página da el acopio del
+  agrega al final las claves nuevas (`web.CLAVES_NUEVAS`); con `modelo_tramos`, la cuenta de la página da el acopio del
   repo;
 - la red (`tests/test_red.py`): conservación por zona y en total en el habitual, el perfecto y el
   robusto; ninguna capacidad, tope de silo, tope de turnos ni cola tolerada se excede; el perfecto
@@ -508,4 +533,9 @@ disponibles ni que cuesten lo mismo.
 - la fila hora por hora y lo que se decide con ella (`tests/test_camiones.py`): los casos de §12,
   que la regla del caso es la decisión publicada, que la elegida es la de menor costo revisado,
   que la curva de turnos tiene el mínimo en la decisión y coincide con `red.explicar`, y la lluvia
-  de enero.
+  de enero;
+- la decisión revisada (`tests/test_decision.py`): que evaluar varios planes en un lote da lo
+  mismo que de a uno; que la sensibilidad con los supuestos del caso repite la revisión y es
+  determinista; que `decision_revisada` cuadra con `cola_horaria` y con `red.decision`, que no
+  cambia; y que el README y el reporte dicen una sola decisión (la revisada), nombran el programa
+  semanal como paso intermedio y citan las cifras fuera de muestra del resumen.

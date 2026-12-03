@@ -12,6 +12,9 @@ Claves nuevas (solo se agregan: las de antes no cambian, ``CLAVES_NUEVAS``):
   mismo modelo que el repo;
 * ``red``: la red de acopio, con los tres planes por escenario, los supuestos y la decisión
   probada fuera de muestra (``red.resumen_red``).
+* ``pronostico`` y ``cola_horaria``: el pronóstico probabilístico y la fila hora por hora;
+* ``decision_revisada``: lo que se recomienda contratar después de la revisión hora por hora, con
+  el programa semanal de ``red.decision`` al lado (``hora_a_hora.resumen_decision``).
 
 ``cifras_pagina`` repite en Python la cuenta que hace el navegador (``agro.tsx``) con ese JSON,
 para saber qué muestra la página en cada escenario, con cualquiera de los dos modelos.
@@ -28,7 +31,7 @@ from typing import Any
 import numpy as np
 
 from acopio.config import LIMITES_RENDIMIENTO
-from acopio.hora_a_hora import resumen_horario
+from acopio.hora_a_hora import resumen_decision, resumen_horario
 from acopio.modelos import PorTramos
 from acopio.pipeline import Resultado
 from acopio.probabilistico import resumen_probabilistico
@@ -36,7 +39,7 @@ from acopio.prueba_fuera import resumen_curva, resumen_enero
 from acopio.red import resumen_red
 
 #: Claves de primer nivel que agrega este repo al JSON de la página. Todo lo demás es lo de hoy.
-CLAVES_NUEVAS = ("modelo_tramos", "red", "pronostico", "cola_horaria")
+CLAVES_NUEVAS = ("modelo_tramos", "red", "pronostico", "cola_horaria", "decision_revisada")
 #: Claves de ``red.resumen_red`` que van a la página (las demás quedan en ``outputs/red.json``).
 CLAVES_RED_WEB = (
     "aviso",
@@ -87,7 +90,8 @@ def modelo_tramos(resultado: Resultado) -> dict[str, Any]:
 
 
 def resumen_nuevo(resultado: Resultado, *, detalle: bool) -> dict[str, Any]:
-    """Pronóstico probabilístico, curva de turnos, decidir en enero y revisión hora por hora."""
+    """Pronóstico probabilístico, curva de turnos, decidir en enero, revisión hora por hora y la
+    decisión revisada."""
     r = resultado.red_calculada
     datos: dict[str, Any] = {}
     if resultado.probabilistico is not None:
@@ -104,6 +108,23 @@ def resumen_nuevo(resultado: Resultado, *, detalle: bool) -> dict[str, Any]:
     if resultado.horaria is not None:
         datos["cola_horaria"] = resumen_horario(
             resultado.horaria, resultado.fuera_horaria, detalle=detalle
+        )
+        revisados = (
+            []
+            if r.fuera is None
+            else [
+                round(float(f.alternativas["revisado"].turnos.sum()))
+                for f in r.fuera.filas
+                if "revisado" in f.alternativas
+            ]
+        )
+        datos["decision_revisada"] = resumen_decision(
+            resultado.horaria,
+            resultado.fuera_horaria,
+            resultado.sensibilidad_horaria,
+            r.red,
+            resultado.planta.primera_semana,
+            (min(revisados), max(revisados)) if revisados else None,
         )
     return datos
 
@@ -173,6 +194,7 @@ def exportar_web(resultado: Resultado) -> dict[str, Any]:
             for clave, valor in (
                 ("pronostico", nuevo.get("pronostico_probabilistico")),
                 ("cola_horaria", nuevo.get("cola_horaria")),
+                ("decision_revisada", nuevo.get("decision_revisada")),
             )
             if valor is not None
         },

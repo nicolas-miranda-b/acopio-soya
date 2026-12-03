@@ -2146,5 +2146,391 @@
         "turnos_usados": 12.0
       }
     }
+  },
+  "decision_revisada": {
+    "aviso": "Los turnos salen del programa semanal con la cola tolerada que eligió una simulación de la fila hora por hora. El perfil del día, la variación entre días y la paciencia de los camiones son supuestos simulados, no medidos: `sensibilidad_horaria` dice con cuáles cambia la recomendación.",
+    "criterio": "el mismo programa entero en dos etapas de `red.decision`, resuelto con cada cola tolerada de `reglas_comparadas`; se recomienda la de menor costo una vez cobrada la soya que se va de la fila hora por hora (elección dentro de muestra)",
+    "dias_cola": 0.5,
+    "silo_t": {
+      "Cuatro Cañadas": 0,
+      "San Julián": 0,
+      "San Pedro": 0,
+      "Mineros": 0,
+      "Charagua": 0
+    },
+    "silo_total_t": 0,
+    "turnos": [
+      0,
+      0,
+      0,
+      0,
+      3,
+      6,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "turnos_total": 12,
+    "semanas_con_turnos": [
+      {
+        "semana": "2025-04-14",
+        "turnos": 3
+      },
+      {
+        "semana": "2025-04-21",
+        "turnos": 6
+      },
+      {
+        "semana": "2025-04-28",
+        "turnos": 3
+      }
+    ],
+    "costo_contratado_bs": 240000,
+    "programa_semanal": {
+      "dias_cola": 1.0,
+      "turnos": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        6,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "turnos_total": 9,
+      "silo_total_t": 0
+    },
+    "reglas_comparadas": [
+      0.0,
+      0.5,
+      1.0,
+      2.0
+    ],
+    "dentro_de_muestra": {
+      "criterio": "las campañas con que se decide, cada una con su cosecha pronosticada; la regla se eligió con estas mismas campañas",
+      "n_campanas": 23,
+      "replicas": 50,
+      "ahorro_frente_a_semanal_bs": 101230,
+      "ahorro_frente_a_habitual_bs": 704580,
+      "revisada": {
+        "costo_semanal_bs": 15002901,
+        "costo_revisado_bs": 15056494,
+        "sin_atender_semanal_t": 0,
+        "sin_atender_t": 357,
+        "espera_media_h": 4.4,
+        "parte_espera_12h_o_mas": 0.169,
+        "campanas_mas_de_500_t": 10
+      },
+      "semanal": {
+        "costo_semanal_bs": 14937837,
+        "costo_revisado_bs": 15157724,
+        "sin_atender_semanal_t": 0,
+        "sin_atender_t": 1466,
+        "espera_media_h": 5.25,
+        "parte_espera_12h_o_mas": 0.213,
+        "campanas_mas_de_500_t": 11
+      },
+      "habitual": {
+        "costo_semanal_bs": 15573139,
+        "costo_revisado_bs": 15761074,
+        "sin_atender_semanal_t": 5685,
+        "sin_atender_t": 6938,
+        "espera_media_h": 7.51,
+        "parte_espera_12h_o_mas": 0.324,
+        "campanas_mas_de_500_t": 16
+      }
+    },
+    "fuera_de_muestra": {
+      "criterio": "cada campaña decidida sin ella (con la misma cola tolerada), operada con su cosecha simulada y revisada hora por hora",
+      "n_campanas": 23,
+      "replicas": 50,
+      "ahorro_frente_a_semanal_bs": 106676,
+      "ahorro_frente_a_habitual_bs": 676270,
+      "costo_semanal_extra_bs": 70456,
+      "margen_indiferencia_bs_t": 58.0,
+      "turnos": {
+        "min": 11,
+        "max": 13
+      },
+      "revisada": {
+        "costo_semanal_bs": 15049088,
+        "costo_revisado_bs": 15098186,
+        "sin_atender_semanal_t": 134,
+        "sin_atender_t": 461,
+        "espera_media_h": 4.25,
+        "parte_espera_12h_o_mas": 0.161,
+        "campanas_mas_de_500_t": 10
+      },
+      "semanal": {
+        "costo_semanal_bs": 14978632,
+        "costo_revisado_bs": 15204862,
+        "sin_atender_semanal_t": 112,
+        "sin_atender_t": 1620,
+        "espera_media_h": 4.98,
+        "parte_espera_12h_o_mas": 0.197,
+        "campanas_mas_de_500_t": 11
+      },
+      "habitual": {
+        "costo_semanal_bs": 15578865,
+        "costo_revisado_bs": 15774456,
+        "sin_atender_semanal_t": 5797,
+        "sin_atender_t": 7101,
+        "espera_media_h": 7.47,
+        "parte_espera_12h_o_mas": 0.322,
+        "campanas_mas_de_500_t": 16
+      }
+    },
+    "sensibilidad_horaria": {
+      "criterio": "los mismos planes (no se vuelve a resolver el programa) pasados por la simulación con otros supuestos de llegada, las mismas semillas y `replicas` sorteos por campaña; `dias_cola_elegida` es la regla de menor costo revisado dentro de muestra y el ahorro compara la regla revisada con el programa semanal",
+      "replicas": 20,
+      "se_sostiene": false,
+      "no_gana": [
+        "paciencia_48"
+      ],
+      "filas": [
+        {
+          "clave": "caso",
+          "supuesto": "Caso",
+          "valor": "cargado a la tarde, ±30 % entre días, 24 h de paciencia",
+          "cambio": "",
+          "frase": "con los supuestos del caso",
+          "perfil": "tarde",
+          "variacion_diaria": 0.3,
+          "paciencia_h": 24,
+          "dias_cola_elegida": 0.5,
+          "turnos_elegidos": 12,
+          "silo_elegido_t": 0,
+          "ahorro_frente_a_semanal_bs": {
+            "dentro": 106960,
+            "fuera": 104993
+          },
+          "sin_atender_t": {
+            "semanal": 1541,
+            "revisada": 393
+          },
+          "espera_media_h": {
+            "semanal": 4.9,
+            "revisada": 4.12
+          },
+          "gana": true
+        },
+        {
+          "clave": "perfil_recepcion",
+          "supuesto": "Perfil del día",
+          "valor": "parejo de 6 a 22 h",
+          "cambio": "cargado a la tarde → parejo de 6 a 22 h",
+          "frase": "si los camiones llegan parejo de 6 a 22 h",
+          "perfil": "parejo_recepcion",
+          "variacion_diaria": 0.3,
+          "paciencia_h": 24,
+          "dias_cola_elegida": 0.5,
+          "turnos_elegidos": 12,
+          "silo_elegido_t": 0,
+          "ahorro_frente_a_semanal_bs": {
+            "dentro": 91765,
+            "fuera": 84882
+          },
+          "sin_atender_t": {
+            "semanal": 1285,
+            "revisada": 271
+          },
+          "espera_media_h": {
+            "semanal": 4.2,
+            "revisada": 3.33
+          },
+          "gana": true
+        },
+        {
+          "clave": "perfil_24h",
+          "supuesto": "Perfil del día",
+          "valor": "parejo las 24 h",
+          "cambio": "cargado a la tarde → parejo las 24 h",
+          "frase": "si los camiones llegan parejo las 24 h",
+          "perfil": "parejo_24h",
+          "variacion_diaria": 0.3,
+          "paciencia_h": 24,
+          "dias_cola_elegida": 0.5,
+          "turnos_elegidos": 12,
+          "silo_elegido_t": 0,
+          "ahorro_frente_a_semanal_bs": {
+            "dentro": 148351,
+            "fuera": 136050
+          },
+          "sin_atender_t": {
+            "semanal": 1965,
+            "revisada": 610
+          },
+          "espera_media_h": {
+            "semanal": 6.08,
+            "revisada": 5.38
+          },
+          "gana": true
+        },
+        {
+          "clave": "variacion_0",
+          "supuesto": "Variación entre días",
+          "valor": "todos los días iguales",
+          "cambio": "±30 % → todos los días iguales",
+          "frase": "si todos los días de la semana llega lo mismo",
+          "perfil": "tarde",
+          "variacion_diaria": 0.0,
+          "paciencia_h": 24,
+          "dias_cola_elegida": 0.5,
+          "turnos_elegidos": 12,
+          "silo_elegido_t": 0,
+          "ahorro_frente_a_semanal_bs": {
+            "dentro": 81736,
+            "fuera": 85799
+          },
+          "sin_atender_t": {
+            "semanal": 1160,
+            "revisada": 140
+          },
+          "espera_media_h": {
+            "semanal": 4.42,
+            "revisada": 3.54
+          },
+          "gana": true
+        },
+        {
+          "clave": "variacion_50",
+          "supuesto": "Variación entre días",
+          "valor": "±50 %",
+          "cambio": "±30 % → ±50 %",
+          "frase": "si los días cambian ±50 %",
+          "perfil": "tarde",
+          "variacion_diaria": 0.5,
+          "paciencia_h": 24,
+          "dias_cola_elegida": 0.0,
+          "turnos_elegidos": 13,
+          "silo_elegido_t": 1000,
+          "ahorro_frente_a_semanal_bs": {
+            "dentro": 115036,
+            "fuera": 104828
+          },
+          "sin_atender_t": {
+            "semanal": 2470,
+            "revisada": 1324
+          },
+          "espera_media_h": {
+            "semanal": 5.4,
+            "revisada": 4.77
+          },
+          "gana": true
+        },
+        {
+          "clave": "paciencia_12",
+          "supuesto": "Paciencia en la fila",
+          "valor": "12 h",
+          "cambio": "24 h → 12 h",
+          "frase": "si el camión espera hasta 12 h antes de irse",
+          "perfil": "tarde",
+          "variacion_diaria": 0.3,
+          "paciencia_h": 12,
+          "dias_cola_elegida": 0.0,
+          "turnos_elegidos": 13,
+          "silo_elegido_t": 1000,
+          "ahorro_frente_a_semanal_bs": {
+            "dentro": 135351,
+            "fuera": 126436
+          },
+          "sin_atender_t": {
+            "semanal": 5748,
+            "revisada": 4457
+          },
+          "espera_media_h": {
+            "semanal": 1.91,
+            "revisada": 1.81
+          },
+          "gana": true
+        },
+        {
+          "clave": "paciencia_36",
+          "supuesto": "Paciencia en la fila",
+          "valor": "36 h",
+          "cambio": "24 h → 36 h",
+          "frase": "si el camión espera hasta 36 h antes de irse",
+          "perfil": "tarde",
+          "variacion_diaria": 0.3,
+          "paciencia_h": 36,
+          "dias_cola_elegida": 0.5,
+          "turnos_elegidos": 12,
+          "silo_elegido_t": 0,
+          "ahorro_frente_a_semanal_bs": {
+            "dentro": 28645,
+            "fuera": 20213
+          },
+          "sin_atender_t": {
+            "semanal": 736,
+            "revisada": 154
+          },
+          "espera_media_h": {
+            "semanal": 5.54,
+            "revisada": 4.33
+          },
+          "gana": true
+        },
+        {
+          "clave": "paciencia_48",
+          "supuesto": "Paciencia en la fila",
+          "valor": "48 h",
+          "cambio": "24 h → 48 h",
+          "frase": "si el camión espera hasta 48 h antes de irse",
+          "perfil": "tarde",
+          "variacion_diaria": 0.3,
+          "paciencia_h": 48,
+          "dias_cola_elegida": 1.0,
+          "turnos_elegidos": 9,
+          "silo_elegido_t": 0,
+          "ahorro_frente_a_semanal_bs": {
+            "dentro": -64568,
+            "fuera": -70357
+          },
+          "sin_atender_t": {
+            "semanal": 113,
+            "revisada": 134
+          },
+          "espera_media_h": {
+            "semanal": 5.99,
+            "revisada": 4.35
+          },
+          "gana": false
+        },
+        {
+          "clave": "parejo",
+          "supuesto": "Perfil y variación",
+          "valor": "parejo de 6 a 22 h y todos los días iguales",
+          "cambio": "parejo de 6 a 22 h y todos los días iguales",
+          "frase": "si los camiones llegan parejo de 6 a 22 h y todos los días igual",
+          "perfil": "parejo_recepcion",
+          "variacion_diaria": 0.0,
+          "paciencia_h": 24,
+          "dias_cola_elegida": 0.5,
+          "turnos_elegidos": 12,
+          "silo_elegido_t": 0,
+          "ahorro_frente_a_semanal_bs": {
+            "dentro": 45283,
+            "fuera": 50498
+          },
+          "sin_atender_t": {
+            "semanal": 918,
+            "revisada": 134
+          },
+          "espera_media_h": {
+            "semanal": 3.64,
+            "revisada": 2.66
+          },
+          "gana": true
+        }
+      ]
+    }
   }
 }

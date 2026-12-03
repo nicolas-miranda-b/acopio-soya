@@ -120,8 +120,10 @@ def llegadas_por_hora(
         celda_peso = (peso_dia[:, :, None] * perfil[None, None, :]).reshape(r, -1)
         acumulado = np.cumsum(celda_peso, axis=1)
         acumulado = acumulado / acumulado[:, -1:]
-        # Todas las réplicas en una sola búsqueda: la réplica i ocupa el tramo (i, i + 1].
-        sorteo = (rng.random((r, int(n))) + filas).ravel()
+        # Todas las réplicas en una sola búsqueda: la réplica i ocupa el tramo (i, i + 1]. Los
+        # sorteos se ordenan antes de buscar: solo se cuentan camiones por celda, así que el
+        # orden no cambia el resultado y la búsqueda ordenada tarda la mitad.
+        sorteo = np.sort((rng.random((r, int(n))) + filas).ravel())
         celda = np.searchsorted((acumulado + filas).ravel(), sorteo, side="right")
         cuenta = np.bincount(np.minimum(celda, r * celdas - 1), minlength=r * celdas)
         salida[:, semana * celdas : (semana + 1) * celdas] = cuenta.reshape(r, celdas) * s.camion_t
@@ -189,7 +191,8 @@ def simular_lote(
             ritmo = np.where(noche, ritmo_noche, 0.0)
         # Primero el que llegó antes: lo que va adelante de cada antigüedad es lo más viejo.
         adelante = np.cumsum(fila[:, ::-1], axis=1)[:, ::-1] - fila
-        sale = np.clip(ritmo[:, None] - adelante, 0.0, fila)
+        # (mínimo y máximo por separado: lo mismo que np.clip, que con topes en matriz tarda más)
+        sale = np.minimum(np.maximum(ritmo[:, None] - adelante, 0.0), fila)
         fila -= sale
         descargado += sale.sum(axis=1)
         espera += sale @ edades

@@ -4,6 +4,8 @@
 * ``calibracion.png``: cobertura de los intervalos y CRPS de cada momento (y con El Niño);
 * ``costo_turnos.png``: costo según los turnos reservados, semanal y revisado hora por hora;
 * ``cola_horaria.png``: la fila en la balanza hora por hora y cuánto espera un camión;
+* ``sensibilidad_horaria.png``: lo que vale la regla revisada frente al programa semanal con
+  otros supuestos de llegada de los camiones;
 * ``decidir_cuando.png``: cuánto cuesta decidir en octubre, en enero o sabiendo el año.
 
 Los colores de identidad son los de ``figuras`` en el mismo orden (azul, naranja, aguamarina) y
@@ -38,6 +40,7 @@ from acopio.figuras import (
     _miles,
 )
 from acopio.formato import monto_bs, num
+from acopio.hora_a_hora import _t
 from acopio.pipeline import Resultado
 from acopio.probabilistico import INTERVALOS, MOMENTOS, TITULO_MOMENTO, Probabilistico
 
@@ -315,17 +318,19 @@ def costo_turnos(resultado: Resultado, archivo: Path) -> Path:
             if silo:
                 etiqueta += f" + {num(silo)} t silo"
             if dias == h.elegida:
-                etiqueta += " (elegida)"
+                etiqueta += " (la recomendación)"
             if dias == h.caso:
-                etiqueta += " (el caso)"
-            debajo = dias == h.elegida
+                etiqueta += " (programa semanal)"
+            es_elegida = dias == h.elegida
             ax.annotate(
                 etiqueta,
                 (x, y),
-                xytext=(0, -16 if debajo else 9),
+                xytext=(-9, 0) if es_elegida else (0, 9),
                 textcoords="offset points",
-                ha="center",
+                ha="right" if es_elegida else "center",
+                va="center" if es_elegida else "baseline",
                 fontsize=8,
+                fontweight="bold" if es_elegida else "normal",
                 color=TINTA,
             )
         habitual = h.habitual.costo_medio / 1e6
@@ -380,17 +385,27 @@ def costo_turnos(resultado: Resultado, archivo: Path) -> Path:
         )
         caso, elegida = h.regla(h.caso), h.regla(h.elegida)
         ahorro = caso.evaluacion.costo_medio - elegida.evaluacion.costo_medio
+        fuera = resultado.fuera_horaria
+        ahorro_fuera = (
+            fuera["robusto"].costo_medio - fuera["revisado"].costo_medio
+            if {"robusto", "revisado"} <= set(fuera)
+            else None
+        )
         _titulo(
             fig,
             f"La cuenta semanal pide {k_min} turnos; revisada camión por camión, conviene "
             f"planificar con {_dias(h.elegida)} de cola y reservar "
             f"{num(float(elegida.turnos.sum()))}",
             f"Promedio sobre las {len(h.habitual.campanas)} campañas con su cosecha pronosticada "
-            f"(dentro de muestra). La regla elegida cuesta {monto_bs(ahorro)} menos por campaña "
-            "que "
-            "la del caso una vez que se cobra la soya que se va de la fila.",
+            f"(dentro de muestra).\nLa regla elegida cuesta {monto_bs(ahorro)} menos por "
+            "campaña que la del programa semanal una vez que se cobra la soya que se va de la fila"
+            + (
+                f" (fuera de muestra, {monto_bs(ahorro_fuera)})."
+                if ahorro_fuera is not None
+                else "."
+            ),
         )
-        fig.tight_layout(rect=(0, 0, 1, 0.9))
+        fig.tight_layout(rect=(0, 0, 1, 0.87))
         return _guardar(fig, archivo)
 
 
@@ -416,8 +431,8 @@ def cola_horaria(resultado: Resultado, archivo: Path) -> Path:
     inicio = resultado.planta.primera_semana
     titulos = {
         "habitual": "Habitual: sin turnos",
-        "robusto": f"Caso: {num(float(h.turnos_mostrados['robusto'].sum()))} turnos",
-        "revisado": f"Revisado: {num(float(h.turnos_mostrados['revisado'].sum()))} turnos",
+        "robusto": f"Programa semanal: {num(float(h.turnos_mostrados['robusto'].sum()))} turnos",
+        "revisado": f"Recomendado: {num(float(h.turnos_mostrados['revisado'].sum()))} turnos",
     }
     with mpl.rc_context(ESTILO):
         fig = Figure(figsize=(12, 5.2))
@@ -475,8 +490,8 @@ def cola_horaria(resultado: Resultado, archivo: Path) -> Path:
         robusto, revisado = sims["robusto"], sims["revisado"]
         _titulo(
             fig,
-            f"Hora por hora, los {num(float(h.turnos_mostrados['robusto'].sum()))} turnos del caso "
-            f"pierden {num(robusto.sin_atender_medio_t)} t en el año normal; con "
+            f"Hora por hora, los {num(float(h.turnos_mostrados['robusto'].sum()))} turnos del "
+            f"programa semanal pierden {num(robusto.sin_atender_medio_t)} t en el año normal; con "
             f"{num(float(h.turnos_mostrados['revisado'].sum()))} turnos, "
             f"{num(revisado.sin_atender_medio_t)} t",
             f"{s.replicas} réplicas con llegadas sorteadas (más de tarde, días de ±"
@@ -489,6 +504,114 @@ def cola_horaria(resultado: Resultado, archivo: Path) -> Path:
         return _guardar(fig, archivo)
 
 
+def sensibilidad_horaria(resultado: Resultado, archivo: Path) -> Path:
+    """Lo que la regla revisada cuesta de menos que el programa semanal, supuesto por supuesto."""
+    h = resultado.horaria
+    filas = resultado.sensibilidad_horaria
+    if h is None or not filas:
+        raise ValueError("falta la sensibilidad a los supuestos de llegada")
+    nuevos = num(float(h.regla(h.elegida).turnos.sum()))
+    viejos = num(float(h.regla(h.caso).turnos.sum()))
+    ahorros = [_t(f.ahorro_fuera) / 1e3 for f in filas]
+    etiquetas = [
+        f"{f.supuesto.grupo}: {f.supuesto.valor}" if f.supuesto.clave != "caso" else "Caso"
+        for f in filas
+    ]
+
+    def elige(dias: float) -> str:
+        regla = h.regla(dias)
+        silo = float(regla.silo.sum())
+        return f"{num(float(regla.turnos.sum()))} turnos" + (
+            f" + {num(silo)} t de silo" if silo else ""
+        )
+
+    with mpl.rc_context(ESTILO):
+        fig = Figure(figsize=(12, 4.9))
+        ax = fig.subplots()
+        ys = np.arange(len(filas))[::-1]
+        ancho = max(abs(v) for v in ahorros)
+        izquierda = min(0.0, min(ahorros)) - ancho * 0.08
+        derecha = max(ahorros) + ancho * 0.45
+        ax.grid(True, axis="x")
+        for y, f, v in zip(ys, filas, ahorros, strict=True):
+            color = COLOR_HORARIO["revisado"] if f.gana else COLOR_HORARIO["robusto"]
+            ax.barh(y, v, height=0.56, color=color, zorder=2)
+            # El valor va a la derecha de la barra; si la barra es negativa, a la derecha del
+            # cero, para no pisar el nombre de la fila.
+            ax.text(
+                max(v, 0.0) + ancho * 0.012,
+                y,
+                f"Bs {num(v)} mil" if v >= 0 else f"cuestan Bs {num(-v)} mil más",
+                va="center",
+                ha="left",
+                fontsize=8.5,
+                color=TINTA,
+            )
+            ax.text(
+                1.015,
+                y,
+                elige(f.elegida),
+                transform=ax.get_yaxis_transform(),
+                va="center",
+                ha="left",
+                fontsize=8.5,
+                color=TINTA if f.elegida != h.elegida else TINTA_2,
+                fontweight="bold" if f.elegida != h.elegida else "normal",
+            )
+        ax.text(
+            1.015,
+            len(filas) - 0.42,
+            "La simulación elige",
+            transform=ax.get_yaxis_transform(),
+            va="center",
+            ha="left",
+            fontsize=8.5,
+            color=TINTA_2,
+        )
+        ax.axvline(0, color=TINTA_2, linewidth=1, zorder=3)
+        ax.set_yticks(ys, etiquetas)
+        ax.get_yticklabels()[0].set_fontweight("bold")
+        ax.set_ylim(-0.6, len(filas) - 0.15)
+        ax.set_xlim(izquierda, derecha)
+        ax.xaxis.set_major_formatter(FuncFormatter(_miles))
+        ax.set_xlabel(
+            f"Lo que los {nuevos} turnos cuestan de menos que los {viejos} "
+            "(miles de Bs por campaña, fuera de muestra)"
+        )
+        ax.legend(
+            handles=[
+                Patch(color=COLOR_HORARIO["revisado"], label=f"Ganan los {nuevos} turnos"),
+                Patch(color=COLOR_HORARIO["robusto"], label=f"Ganan los {viejos} turnos"),
+            ],
+            loc="lower center",
+            ncol=2,
+            bbox_to_anchor=(0.5, -0.26),
+        )
+        otras = [f for f in filas if f.supuesto.clave != "caso"]
+        pierden = [f for f in otras if not f.gana]
+        if pierden:
+            condiciones = " ni ".join(f.supuesto.frase for f in pierden)
+            titulo = (
+                f"Los {nuevos} turnos le ganan a los {viejos} con {len(otras) - len(pierden)} de "
+                f"{len(otras)} supuestos de llegada alternativos, pero no {condiciones}"
+            )
+        else:
+            titulo = (
+                f"Los {nuevos} turnos le ganan a los {viejos} con los {len(otras)} supuestos de "
+                "llegada alternativos"
+            )
+        _titulo(
+            fig,
+            titulo,
+            "Fuera de muestra: los mismos planes pasados por la simulación de la fila con otros "
+            f"supuestos de llegada (caso: {filas[0].supuesto.valor}).\n"
+            f"{filas[0].replicas} sorteos por campaña, semillas fijas; supuestos simulados, no "
+            "medidos.",
+        )
+        fig.tight_layout(rect=(0, 0.02, 0.85, 0.87))
+        return _guardar(fig, archivo)
+
+
 def decidir_cuando(resultado: Resultado, archivo: Path) -> Path:
     """Fuera de muestra: lo que cuesta de más cada plan contra saber el año."""
     fuera = resultado.red_calculada.fuera
@@ -498,7 +621,7 @@ def decidir_cuando(resultado: Resultado, archivo: Path) -> Path:
     enero = float(np.mean([f.alternativas["enero"].costo for f in fuera.filas]))
     filas = [
         ("Habitual (no contratar nada)", fuera.promedio("habitual"), COLOR_PLAN["habitual"]),
-        ("Decidir en octubre (el caso)", fuera.promedio("robusto"), COLOR_PLAN["robusto"]),
+        ("Decidir en octubre (programa semanal)", fuera.promedio("robusto"), COLOR_PLAN["robusto"]),
         ("Decidir en enero (con nov. y dic.)", enero, AMARILLO),
     ]
     extra = [(e, (c - perfecto) / 1e3, color) for e, c, color in filas]
@@ -529,11 +652,16 @@ def decidir_cuando(resultado: Resultado, archivo: Path) -> Path:
 
 
 def todas(resultado: Resultado, carpeta: Path) -> list[Path]:
-    """Las cinco figuras de los métodos nuevos."""
+    """Las seis figuras de los métodos nuevos (la de la sensibilidad horaria, si se calculó)."""
     return [
         abanico(resultado, carpeta / "abanico.png"),
         calibracion(resultado, carpeta / "calibracion.png"),
         costo_turnos(resultado, carpeta / "costo_turnos.png"),
         cola_horaria(resultado, carpeta / "cola_horaria.png"),
+        *(
+            [sensibilidad_horaria(resultado, carpeta / "sensibilidad_horaria.png")]
+            if resultado.sensibilidad_horaria
+            else []
+        ),
         decidir_cuando(resultado, carpeta / "decidir_cuando.png"),
     ]
